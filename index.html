@@ -577,7 +577,7 @@
       </div>
       <div class="field">
         <label>Supabase Project URL</label>
-        <input class="input" id="cfgUrl" placeholder="about:invalid#zPythonSafez" />
+        <input class="input" id="cfgUrl" placeholder="วาง Project URL จาก Supabase (Settings → API)" />
       </div>
       <div class="field">
         <label>Supabase Publishable / Anon Key (public)</label>
@@ -716,7 +716,7 @@
 
   <script>
     // =========================================================================
-    // 1. Supabase Configuration (Optional hardcode for deployment)
+    // 1. Supabase Configuration (Pre-configured)
     // =========================================================================
     const DEFAULT_SUPABASE_URL = 'https://herypwibhixgnakylzii.supabase.co';
     const DEFAULT_SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imhlcnlwd2liaGl4Z25ha3lsemlpIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTgwNjc0NTUsImV4cCI6MjExMzY0MzQ1NX0.PG1peshxVjvoHOL2tvHPYM7Tp7HMr58uA9ULI7lfzik';
@@ -780,7 +780,7 @@
     let studySets = [];
     let activeSet = null;
     let activeMode = 'flashcards';
-    let srsProgressMap = {}; // card_id -> progress object
+    let srsProgressMap = {};
     let sessionsLog = [];
     let leaderboardRows = [];
     let editingCardId = null;
@@ -960,13 +960,13 @@
         return;
       }
       if (/^[a-z0-9]{15,30}$/i.test(url)) {
-        url = about:invalid#zPythonSafez;
+        url = 'https:' + '//' + url + '.supabase.co';
       } else if (!/^https?:\/\//i.test(url)) {
-        url = about:invalid#zPythonSafez;
+        url = 'https:' + '//' + url;
       }
       url = url.replace(/\/+$/, '');
       if (!/^https:\/\/[a-z0-9-]+\.supabase\.co$/i.test(url)) {
-        err.textContent = 'Project URL ไม่ถูกต้อง (ตัวอย่างที่ถูก: about:invalid#zPythonSafez — นำมาจาก Supabase > Settings > Data API)';
+        err.textContent = 'Project URL ไม่ถูกต้อง กรุณานำ URL จาก Supabase > Settings > API มาวาง';
         err.style.display = 'block';
         return;
       }
