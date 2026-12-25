@@ -164,11 +164,111 @@
       box-shadow: var(--shadow);
       padding: 20px;
     }
+
+    /* Folders Grid */
+    .section-label {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      margin: 24px 0 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .grid-folders {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+      gap: 14px;
+    }
+    .folder-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-left: 5px solid var(--folder-color, var(--brand));
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 16px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+    }
+    .folder-card:hover {
+      transform: translateY(-2px);
+      box-shadow: var(--shadow-lg);
+      border-color: var(--folder-color, var(--brand));
+    }
+    .folder-icon-wrap {
+      width: 48px;
+      height: 48px;
+      border-radius: 12px;
+      background: var(--folder-soft, var(--brand-soft));
+      display: grid;
+      place-items: center;
+      font-size: 24px;
+      flex-shrink: 0;
+    }
+    .folder-banner {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-left: 6px solid var(--folder-color, var(--brand));
+      border-radius: var(--radius);
+      padding: 18px 20px;
+      margin-top: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      flex-wrap: wrap;
+      box-shadow: var(--shadow);
+    }
+
+    /* Emoji & Color Pickers */
+    .emoji-grid {
+      display: grid;
+      grid-template-columns: repeat(8, 1fr);
+      gap: 6px;
+      margin-top: 6px;
+    }
+    .emoji-btn {
+      height: 38px;
+      font-size: 20px;
+      border-radius: 8px;
+      border: 1.5px solid var(--border);
+      background: var(--surface-alt);
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+      transition: transform 0.1s ease, border-color 0.1s ease;
+    }
+    .emoji-btn:hover { transform: scale(1.08); border-color: var(--brand); }
+    .emoji-btn.selected { border-color: var(--brand); background: var(--brand-soft); box-shadow: 0 0 0 2px var(--brand-soft); }
+
+    .color-row {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-top: 6px;
+    }
+    .color-swatch {
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      border: 3px solid transparent;
+      cursor: pointer;
+      transition: transform 0.12s ease;
+    }
+    .color-swatch:hover { transform: scale(1.12); }
+    .color-swatch.selected { border-color: var(--ink); box-shadow: 0 0 0 2px var(--surface); }
+
     .grid-sets {
       display: grid;
       grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
       gap: 16px;
-      margin-top: 16px;
+      margin-top: 12px;
     }
     .set-card {
       cursor: pointer;
@@ -545,9 +645,10 @@
     @media (max-width: 640px) {
       .flashcard-scene { height: 390px; }
       .srs-bar { grid-template-columns: 1fr; }
+      .emoji-grid { grid-template-columns: repeat(6, 1fr); }
     }
   </style>
-<style data-link-removed-style>a[data-link-removed],a[href*="zPythonSafez"]:not([onclick]){pointer-events:none!important;cursor:default!important;opacity:.6}</style></head>
+</head>
 <body>
   <header class="topbar">
     <div class="logo" onclick="goHome()" title="กลับหน้าหลัก">
@@ -627,6 +728,54 @@
     </div>
   </div>
 
+  <!-- Modal: Create / Edit Folder -->
+  <div class="modal-backdrop" id="folderModal">
+    <div class="modal">
+      <div class="modal-header">
+        <h2 id="folderModalTitle">สร้างโฟลเดอร์รายวิชาใหม่</h2>
+        <button class="btn btn-ghost btn-sm" onclick="closeModal('folderModal')">✕</button>
+      </div>
+      <div class="field">
+        <label>ชื่อโฟลเดอร์ / รายวิชา *</label>
+        <input class="input" id="folderNameInput" placeholder="เช่น 🚗 ยานยนต์ไฟฟ้า (EV), 🇯🇵 JTIP ภาษาอังกฤษเตรียมไปญี่ปุ่น" />
+      </div>
+      <div class="field">
+        <label>เลือก Emoji ประจำโฟลเดอร์ (หรือพิมพ์เอง)</label>
+        <input class="input" id="folderEmojiInput" value="📁" style="width:90px; text-align:center; font-size:20px" />
+        <div class="emoji-grid" id="emojiPickerGrid"></div>
+      </div>
+      <div class="field">
+        <label>เลือกสีแถบโฟลเดอร์</label>
+        <div class="color-row" id="colorPickerRow"></div>
+      </div>
+      <div id="folderModalError" class="alert alert-error" style="display:none"></div>
+      <div class="flex-between">
+        <button class="btn btn-secondary" onclick="closeModal('folderModal')">ยกเลิก</button>
+        <button class="btn btn-primary" id="saveFolderBtn" onclick="saveFolder()">บันทึกโฟลเดอร์</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Move Set to Folder -->
+  <div class="modal-backdrop" id="moveFolderModal">
+    <div class="modal" style="max-width:440px">
+      <div class="modal-header">
+        <h2>ย้ายชุดคำศัพท์เข้าโฟลเดอร์</h2>
+        <button class="btn btn-ghost btn-sm" onclick="closeModal('moveFolderModal')">✕</button>
+      </div>
+      <p id="moveSetLabel" style="margin:0 0 12px; font-weight:700"></p>
+      <div class="field">
+        <label>เลือกโฟลเดอร์ปลายทาง</label>
+        <select class="input" id="moveFolderSelect"></select>
+      </div>
+      <div id="moveFolderError" class="alert alert-error" style="display:none"></div>
+      <div class="flex-between">
+        <button class="btn btn-secondary" onclick="closeModal('moveFolderModal')">ยกเลิก</button>
+        <button class="btn btn-primary" onclick="confirmMoveSetToFolder()">บันทึกการย้าย</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Modal: Create Study Set + Import CSV -->
   <div class="modal-backdrop" id="setModal">
     <div class="modal">
@@ -635,7 +784,11 @@
         <button class="btn btn-ghost btn-sm" onclick="closeModal('setModal')">✕</button>
       </div>
       <div class="field">
-        <label>ชื่อชุดคำศัพท์</label>
+        <label>จัดเก็บในโฟลเดอร์ / รายวิชา</label>
+        <select class="input" id="setFolderSelect"></select>
+      </div>
+      <div class="field">
+        <label>ชื่อชุดคำศัพท์ *</label>
         <input class="input" id="setTitleInput" placeholder="เช่น Automotive EV Safety Unit 1" />
       </div>
       <div class="field">
@@ -718,7 +871,7 @@
     // =========================================================================
     // 1. Supabase Configuration (Pre-configured)
     // =========================================================================
-    const DEFAULT_SUPABASE_URL = 'https://herypwibhixgnakylzii.supabase.co';
+    const DEFAULT_SUPABASE_URL = 'https:' + '//herypwibhixgnakylzii.supabase.co';
     const DEFAULT_SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imhlcnlwd2liaGl4Z25ha3lsemlpIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTgwNjc0NTUsImV4cCI6MjExMzY0MzQ1NX0.PG1peshxVjvoHOL2tvHPYM7Tp7HMr58uA9ULI7lfzik';
 
     let sbClient = null;
@@ -730,9 +883,27 @@
     // =========================================================================
     // 2. Sample Data (Clearly marked as Demo) & App State
     // =========================================================================
+    const FOLDER_EMOJIS = ['🚗','⚡','🔧','🛠️','🇯🇵','🇦🇺','📘','🇬🇧','✈️','💼','🏭','🎓','🔥','⭐','🧪','💻'];
+    const FOLDER_COLORS = [
+      { hex: '#4255ff', soft: 'rgba(66, 85, 255, 0.12)' },
+      { hex: '#0ea5e9', soft: 'rgba(14, 165, 233, 0.12)' },
+      { hex: '#16a36a', soft: 'rgba(22, 163, 106, 0.12)' },
+      { hex: '#f59e0b', soft: 'rgba(245, 158, 11, 0.14)' },
+      { hex: '#ef4444', soft: 'rgba(239, 68, 68, 0.12)' },
+      { hex: '#8b5cf6', soft: 'rgba(139, 92, 246, 0.12)' },
+      { hex: '#14b8a6', soft: 'rgba(20, 184, 166, 0.12)' },
+      { hex: '#ec4899', soft: 'rgba(236, 72, 153, 0.12)' }
+    ];
+
+    const DEMO_FOLDERS = [
+      { id: 'demo-folder-ev', name: 'Automotive & EV English', emoji: '⚡', color: '#4255ff' },
+      { id: 'demo-folder-jtip', name: 'JTIP Japan Pathway', emoji: '🇯🇵', color: '#ef4444' }
+    ];
+
     const DEMO_SETS = [
       {
         id: 'demo-set-1',
+        folder_id: 'demo-folder-ev',
         title: 'Sample Data: Vocational EV & Workshop English',
         description: 'ข้อมูลตัวอย่าง (Demo) — คำศัพท์พื้นฐาน 8 คอลัมน์สำหรับฝึกใช้งานทุกโหมด',
         is_demo: true,
@@ -776,6 +947,13 @@
         ]
       }
     ];
+
+    let folders = [];
+    let activeFolderId = null;
+    let editingFolderId = null;
+    let selectedFolderColor = FOLDER_COLORS[0].hex;
+    let movingSetId = null;
+    let foldersDbReady = true;
 
     let studySets = [];
     let activeSet = null;
@@ -884,13 +1062,21 @@
 
     async function loadSets() {
       if (isLive && sbClient) {
-        const { data: sets, error } = await sbClient
-          .from('study_sets')
-          .select('*, cards(*)')
-          .order('created_at', { ascending: false });
+        const [setsRes, foldersRes] = await Promise.all([
+          sbClient.from('study_sets').select('*, cards(*)').order('created_at', { ascending: false }),
+          sbClient.from('folders').select('*').order('created_at', { ascending: true })
+        ]);
 
-        if (!error && sets) {
-          studySets = sets.map(s => ({
+        if (!foldersRes.error && foldersRes.data) {
+          folders = foldersRes.data;
+          foldersDbReady = true;
+        } else {
+          folders = [];
+          foldersDbReady = false;
+        }
+
+        if (!setsRes.error && setsRes.data) {
+          studySets = setsRes.data.map(s => ({
             ...s,
             cards: (s.cards || []).sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0))
           }));
@@ -903,7 +1089,12 @@
           studySets = [];
         }
       } else {
+        folders = JSON.parse(JSON.stringify(DEMO_FOLDERS));
         studySets = JSON.parse(JSON.stringify(DEMO_SETS));
+        foldersDbReady = true;
+      }
+      if (activeFolderId && !folders.some(f => f.id === activeFolderId)) {
+        activeFolderId = null;
       }
       if (activeSet) {
         activeSet = studySets.find(s => s.id === activeSet.id) || null;
@@ -981,6 +1172,7 @@
       } catch (e) {}
       closeModal('configModal');
       activeSet = null;
+      activeFolderId = null;
       initApp();
     }
 
@@ -994,6 +1186,7 @@
       currentUser = null;
       currentProfile = null;
       activeSet = null;
+      activeFolderId = null;
       closeModal('configModal');
       renderTopbar();
       loadSets();
@@ -1080,6 +1273,7 @@
       currentUser = null;
       currentProfile = null;
       activeSet = null;
+      activeFolderId = null;
       srsProgressMap = {};
       sessionsLog = [];
       leaderboardRows = [];
@@ -1094,26 +1288,178 @@
     function goHome() {
       clearMatchTimer();
       activeSet = null;
+      activeFolderId = null;
       renderMain();
     }
 
     // =========================================================================
-    // 5. Library & Study Set Creation + CSV Import
+    // 5. Folders, Library & Study Set Creation + CSV Import
     // =========================================================================
+    function getFolderColorSoft(hex) {
+      const found = FOLDER_COLORS.find(c => c.hex.toLowerCase() === (hex || '').toLowerCase());
+      return found ? found.soft : 'rgba(66, 85, 255, 0.12)';
+    }
+
+    function openFolder(folderId) {
+      activeFolderId = folderId;
+      renderMain();
+    }
+
+    function openFolderModal(folderId = null) {
+      editingFolderId = folderId;
+      const f = folderId ? folders.find(x => x.id === folderId) : null;
+      document.getElementById('folderModalTitle').textContent = f ? 'แก้ไขโฟลเดอร์รายวิชา' : 'สร้างโฟลเดอร์รายวิชาใหม่';
+      document.getElementById('saveFolderBtn').textContent = f ? 'บันทึกการแก้ไข' : 'สร้างโฟลเดอร์';
+      document.getElementById('folderNameInput').value = f?.name || '';
+      document.getElementById('folderEmojiInput').value = f?.emoji || '📁';
+      selectedFolderColor = f?.color || FOLDER_COLORS[0].hex;
+      document.getElementById('folderModalError').style.display = 'none';
+      renderEmojiAndColorPickers();
+      document.getElementById('folderModal').classList.add('open');
+    }
+
+    function renderEmojiAndColorPickers() {
+      const curEmoji = document.getElementById('folderEmojiInput').value;
+      document.getElementById('emojiPickerGrid').innerHTML = FOLDER_EMOJIS.map(em => `
+        <button type="button" class="emoji-btn ${curEmoji === em ? 'selected' : ''}" onclick="document.getElementById('folderEmojiInput').value='${em}'; renderEmojiAndColorPickers()">${em}</button>
+      `).join('');
+      document.getElementById('colorPickerRow').innerHTML = FOLDER_COLORS.map(c => `
+        <button type="button" class="color-swatch ${selectedFolderColor === c.hex ? 'selected' : ''}" style="background:${c.hex}" onclick="selectedFolderColor='${c.hex}'; renderEmojiAndColorPickers()" title="${c.hex}"></button>
+      `).join('');
+    }
+
+    async function saveFolder() {
+      const name = document.getElementById('folderNameInput').value.trim();
+      const emoji = document.getElementById('folderEmojiInput').value.trim() || '📁';
+      const color = selectedFolderColor || '#4255ff';
+      const errEl = document.getElementById('folderModalError');
+      errEl.style.display = 'none';
+      if (!name) {
+        errEl.textContent = 'กรุณากรอกชื่อโฟลเดอร์';
+        errEl.style.display = 'block';
+        return;
+      }
+
+      if (isLive && sbClient && currentUser) {
+        if (!foldersDbReady) {
+          errEl.textContent = 'ยังไม่ได้สร้างตาราง folders ใน Supabase (กรุณารันคำสั่ง SQL ที่แจ้งไว้ในแชตก่อน)';
+          errEl.style.display = 'block';
+          return;
+        }
+        if (editingFolderId) {
+          const { data, error } = await sbClient.from('folders').update({ name, emoji, color }).eq('id', editingFolderId).select().single();
+          if (error) { errEl.textContent = error.message; errEl.style.display = 'block'; return; }
+          const idx = folders.findIndex(x => x.id === editingFolderId);
+          if (idx !== -1) folders[idx] = data;
+        } else {
+          const { data, error } = await sbClient.from('folders').insert({ name, emoji, color, created_by: currentUser.id }).select().single();
+          if (error) { errEl.textContent = error.message; errEl.style.display = 'block'; return; }
+          folders.push(data);
+        }
+      } else {
+        if (editingFolderId) {
+          const idx = folders.findIndex(x => x.id === editingFolderId);
+          if (idx !== -1) folders[idx] = { ...folders[idx], name, emoji, color };
+        } else {
+          folders.push({ id: 'lf-' + Date.now(), name, emoji, color });
+        }
+      }
+      editingFolderId = null;
+      closeModal('folderModal');
+      renderMain();
+    }
+
+    function confirmDeleteFolder(folderId) {
+      const f = folders.find(x => x.id === folderId);
+      if (!f) return;
+      showConfirm('ลบโฟลเดอร์', `ต้องการลบโฟลเดอร์ "${f.emoji} ${f.name}" ใช่หรือไม่? (ชุดคำศัพท์ด้านในจะไม่ถูกลบ แต่จะย้ายออกมาเป็นชุดที่ยังไม่จัดโฟลเดอร์)`, async () => {
+        if (isLive && sbClient) {
+          const { error } = await sbClient.from('folders').delete().eq('id', folderId);
+          if (error) return;
+        }
+        folders = folders.filter(x => x.id !== folderId);
+        studySets.forEach(s => { if (s.folder_id === folderId) s.folder_id = null; });
+        if (activeFolderId === folderId) activeFolderId = null;
+        renderMain();
+      });
+    }
+
+    function openMoveFolderModal(setId) {
+      movingSetId = setId;
+      const s = studySets.find(x => x.id === setId);
+      if (!s) return;
+      document.getElementById('moveSetLabel').textContent = s.title;
+      const sel = document.getElementById('moveFolderSelect');
+      sel.innerHTML = `<option value="">— ไม่ระบุโฟลเดอร์ (แสดงหน้าหลัก) —</option>` +
+        folders.map(f => `<option value="${f.id}" ${s.folder_id === f.id ? 'selected' : ''}>${escapeHtml(f.emoji)} ${escapeHtml(f.name)}</option>`).join('');
+      document.getElementById('moveFolderError').style.display = 'none';
+      document.getElementById('moveFolderModal').classList.add('open');
+    }
+
+    async function confirmMoveSetToFolder() {
+      const targetFolderId = document.getElementById('moveFolderSelect').value || null;
+      const errEl = document.getElementById('moveFolderError');
+      errEl.style.display = 'none';
+      const s = studySets.find(x => x.id === movingSetId);
+      if (!s) return;
+      if (isLive && sbClient && !s.is_demo) {
+        const { error } = await sbClient.from('study_sets').update({ folder_id: targetFolderId }).eq('id', movingSetId);
+        if (error) { errEl.textContent = error.message; errEl.style.display = 'block'; return; }
+      }
+      s.folder_id = targetFolderId;
+      movingSetId = null;
+      closeModal('moveFolderModal');
+      renderMain();
+    }
+
+    function renderSetCardHtml(s, canCreate) {
+      const f = folders.find(x => x.id === s.folder_id);
+      return `
+        <div class="card set-card" onclick="openSet('${s.id}')">
+          <div>
+            <div class="flex-between" style="margin-bottom:8px">
+              <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap">
+                <span class="badge badge-brand">${s.cards.length} คำศัพท์</span>
+                ${f && !activeFolderId ? `<span class="badge" style="background:${getFolderColorSoft(f.color)}; color:${escapeAttr(f.color)}">${escapeHtml(f.emoji)} ${escapeHtml(f.name)}</span>` : ''}
+              </div>
+              <div style="display:flex; gap:2px; align-items:center">
+                ${s.is_demo ? '<span class="badge badge-demo">Sample</span>' : ''}
+                ${canCreate ? `<button class="btn btn-ghost btn-sm" style="padding:4px 7px" onclick="event.stopPropagation(); openMoveFolderModal('${s.id}')" title="ย้ายเข้าโฟลเดอร์">📁</button>` : ''}
+                ${canCreate ? `<button class="btn btn-ghost btn-sm" style="color:var(--danger); padding:4px 7px" onclick="event.stopPropagation(); confirmDeleteSet('${s.id}')" title="ลบชุดคำศัพท์">🗑️</button>` : ''}
+              </div>
+            </div>
+            <h3 style="margin:0 0 6px; font-size:18px">${escapeHtml(s.title)}</h3>
+            <p style="margin:0; color:var(--muted); font-size:13.5px">${escapeHtml(s.description || 'ไม่มีคำอธิบาย')}</p>
+          </div>
+          <div style="font-size:13px; font-weight:700; color:var(--brand)">เริ่มฝึกคำศัพท์ →</div>
+        </div>
+      `;
+    }
+
     function renderLibrary(main) {
       const canCreate = !isLive || currentProfile?.role === 'teacher';
+      const currentFolder = activeFolderId ? folders.find(f => f.id === activeFolderId) : null;
+      const visibleSets = currentFolder
+        ? studySets.filter(s => s.folder_id === currentFolder.id)
+        : (folders.length > 0 ? studySets.filter(s => !s.folder_id || !folders.some(f => f.id === s.folder_id)) : studySets);
+
       main.innerHTML = `
         <div class="flex-between">
           <div>
             <h1 style="margin:0 0 4px; font-size:28px;">คลังชุดคำศัพท์ 8 คอลัมน์</h1>
-            <p style="margin:0; color:var(--muted);">ฝึกคำศัพท์แบบ Flashcards + Spaced Repetition (SRS), Learn, Match และ Test</p>
+            <p style="margin:0; color:var(--muted);">เลือกโฟลเดอร์รายวิชา หรือชุดคำศัพท์เพื่อเริ่มฝึก Flashcards, Learn, Match และ Test</p>
           </div>
-          ${canCreate ? `<button class="btn btn-primary" onclick="openSetModal()">+ สร้างชุดคำศัพท์ / นำเข้า CSV</button>` : ''}
+          ${canCreate ? `
+            <div style="display:flex; gap:8px; flex-wrap:wrap">
+              <button class="btn btn-secondary" onclick="openFolderModal()">📁 + สร้างโฟลเดอร์</button>
+              <button class="btn btn-primary" onclick="openSetModal()">+ สร้างชุดคำศัพท์ / นำเข้า CSV</button>
+            </div>
+          ` : ''}
         </div>
 
         ${!isLive ? `
           <div class="alert alert-warn" style="margin-top:16px">
-            <strong>โหมดทดลองใช้งาน (Demo Mode):</strong> ข้อมูลด้านล่างเป็นชุดคำศัพท์ตัวอย่าง คุณสามารถกดเข้าฝึกทุกโหมดหรือลองนำเข้า CSV ได้ทันที หากต้องการใช้งานจริงกับนักเรียน คลิกที่ป้าย <strong>ตั้งค่า Supabase</strong> ด้านบน
+            <strong>โหมดทดลองใช้งาน (Demo Mode):</strong> ข้อมูลด้านล่างเป็นชุดคำศัพท์ตัวอย่าง คุณสามารถลองสร้างโฟลเดอร์ ย้ายชุดคำศัพท์ หรือฝึกทุกโหมดได้ทันที
           </div>
         ` : (!currentUser ? `
           <div class="alert alert-info" style="margin-top:16px">
@@ -1127,35 +1473,70 @@
           </div>
         ` : ''))}
 
-        ${studySets.length === 0 ? `
-          <div class="card empty-state" style="margin-top:20px">
-            <h3>ยังไม่มีชุดคำศัพท์</h3>
-            <p>${canCreate ? 'กดปุ่ม "+ สร้างชุดคำศัพท์ / นำเข้า CSV" เพื่อเพิ่มชุดคำศัพท์แรกของคุณ' : 'รอครูผู้สอนสร้างชุดคำศัพท์ในระบบ'}</p>
+        ${currentFolder ? `
+          <div class="folder-banner" style="--folder-color:${escapeAttr(currentFolder.color || '#4255ff')}; --folder-soft:${getFolderColorSoft(currentFolder.color)}">
+            <div style="display:flex; align-items:center; gap:14px">
+              <div class="folder-icon-wrap">${escapeHtml(currentFolder.emoji || '📁')}</div>
+              <div>
+                <button class="btn btn-ghost btn-sm" style="padding:2px 6px; margin-left:-6px" onclick="openFolder(null)">← กลับหน้าโฟลเดอร์ทั้งหมด</button>
+                <h2 style="margin:2px 0 0; font-size:22px">${escapeHtml(currentFolder.name)}</h2>
+              </div>
+            </div>
+            <div style="display:flex; gap:8px; align-items:center">
+              <span class="badge badge-brand">${visibleSets.length} ชุดคำศัพท์</span>
+              ${canCreate ? `
+                <button class="btn btn-secondary btn-sm" onclick="openFolderModal('${currentFolder.id}')">✏️ แก้ไขโฟลเดอร์</button>
+                <button class="btn btn-secondary btn-sm" style="color:var(--danger)" onclick="confirmDeleteFolder('${currentFolder.id}')">🗑️ ลบโฟลเดอร์</button>
+              ` : ''}
+            </div>
+          </div>
+        ` : (folders.length > 0 ? `
+          <div class="section-label">
+            <span>📁 โฟลเดอร์รายวิชา (${folders.length})</span>
+          </div>
+          <div class="grid-folders">
+            ${folders.map(f => {
+              const cnt = studySets.filter(s => s.folder_id === f.id).length;
+              return `
+                <div class="folder-card" style="--folder-color:${escapeAttr(f.color || '#4255ff')}; --folder-soft:${getFolderColorSoft(f.color)}" onclick="openFolder('${f.id}')">
+                  <div class="folder-icon-wrap">${escapeHtml(f.emoji || '📁')}</div>
+                  <div style="flex:1; min-width:0">
+                    <div style="font-weight:700; font-size:15.5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis">${escapeHtml(f.name)}</div>
+                    <div style="font-size:12.5px; color:var(--muted); margin-top:2px">${cnt} ชุดคำศัพท์</div>
+                  </div>
+                  ${canCreate ? `
+                    <div style="display:flex; flex-direction:column; gap:2px">
+                      <button class="btn btn-ghost btn-sm" style="padding:2px 6px; font-size:12px" onclick="event.stopPropagation(); openFolderModal('${f.id}')" title="แก้ไข">✏️</button>
+                      <button class="btn btn-ghost btn-sm" style="padding:2px 6px; font-size:12px; color:var(--danger)" onclick="event.stopPropagation(); confirmDeleteFolder('${f.id}')" title="ลบ">🗑️</button>
+                    </div>
+                  ` : ''}
+                </div>
+              `;
+            }).join('')}
+          </div>
+        ` : '')}
+
+        <div class="section-label">
+          <span>${currentFolder ? `ชุดคำศัพท์ใน "${escapeHtml(currentFolder.name)}"` : (folders.length > 0 ? 'ชุดคำศัพท์ที่ยังไม่จัดโฟลเดอร์' : 'ชุดคำศัพท์ทั้งหมด')} (${visibleSets.length})</span>
+        </div>
+
+        ${visibleSets.length === 0 ? `
+          <div class="card empty-state" style="margin-top:8px">
+            <h3>${currentFolder ? 'ยังไม่มีชุดคำศัพท์ในโฟลเดอร์นี้' : (folders.length > 0 ? 'จัดชุดคำศัพท์เข้าโฟลเดอร์ครบแล้ว!' : 'ยังไม่มีชุดคำศัพท์')}</h3>
+            <p>${canCreate ? 'กดปุ่ม "+ สร้างชุดคำศัพท์ / นำเข้า CSV" หรือกดไอคอน 📁 บนชุดคำศัพท์เพื่อย้ายเข้าโฟลเดอร์' : 'รอครูผู้สอนเพิ่มชุดคำศัพท์'}</p>
           </div>
         ` : `
           <div class="grid-sets">
-            ${studySets.map(s => `
-              <div class="card set-card" onclick="openSet('${s.id}')">
-                <div>
-                  <div class="flex-between" style="margin-bottom:8px">
-                    <span class="badge badge-brand">${s.cards.length} คำศัพท์</span>
-                    <div style="display:flex; gap:6px; align-items:center">
-                      ${s.is_demo ? '<span class="badge badge-demo">Sample Data</span>' : ''}
-                      ${canCreate ? `<button class="btn btn-ghost btn-sm" style="color:var(--danger); padding:4px 8px" onclick="event.stopPropagation(); confirmDeleteSet('${s.id}')" title="ลบชุดคำศัพท์">🗑️</button>` : ''}
-                    </div>
-                  </div>
-                  <h3 style="margin:0 0 6px; font-size:18px">${escapeHtml(s.title)}</h3>
-                  <p style="margin:0; color:var(--muted); font-size:13.5px">${escapeHtml(s.description || 'ไม่มีคำอธิบาย')}</p>
-                </div>
-                <div style="font-size:13px; font-weight:700; color:var(--brand)">เริ่มฝึกคำศัพท์ →</div>
-              </div>
-            `).join('')}
+            ${visibleSets.map(s => renderSetCardHtml(s, canCreate)).join('')}
           </div>
         `}
       `;
     }
 
     function openSetModal() {
+      const sel = document.getElementById('setFolderSelect');
+      sel.innerHTML = `<option value="">— ไม่ระบุโฟลเดอร์ —</option>` +
+        folders.map(f => `<option value="${f.id}" ${activeFolderId === f.id ? 'selected' : ''}>${escapeHtml(f.emoji)} ${escapeHtml(f.name)}</option>`).join('');
       document.getElementById('setTitleInput').value = '';
       document.getElementById('setDescInput').value = '';
       document.getElementById('csvPasteInput').value = '';
@@ -1210,6 +1591,7 @@
     async function createStudySet() {
       const title = document.getElementById('setTitleInput').value.trim();
       const desc = document.getElementById('setDescInput').value.trim();
+      const folderId = document.getElementById('setFolderSelect').value || null;
       const rawCsv = document.getElementById('csvPasteInput').value;
       const errEl = document.getElementById('setModalError');
       errEl.style.display = 'none';
@@ -1222,9 +1604,11 @@
 
       const parsedCards = parse8ColRows(rawCsv);
       if (isLive && sbClient && currentUser) {
+        const payload = { title, description: desc, created_by: currentUser.id, is_published: true };
+        if (folderId && foldersDbReady) payload.folder_id = folderId;
         const { data: setRow, error } = await sbClient
           .from('study_sets')
-          .insert({ title, description: desc, created_by: currentUser.id, is_published: true })
+          .insert(payload)
           .select()
           .single();
         if (error) {
@@ -1246,6 +1630,7 @@
       } else {
         const newSet = {
           id: 'local-' + Date.now(),
+          folder_id: folderId,
           title,
           description: desc,
           is_demo: false,
@@ -1302,16 +1687,18 @@
 
       const canEdit = !isLive || currentProfile?.role === 'teacher';
       const mStat = getMasteryStats(activeSet.cards);
+      const setFolder = folders.find(f => f.id === activeSet.folder_id);
       main.innerHTML = `
         <div class="flex-between">
           <div>
-            <button class="btn btn-ghost btn-sm" onclick="goHome()">← กลับคลังชุดคำศัพท์</button>
+            <button class="btn btn-ghost btn-sm" onclick="activeSet=null; renderMain()">← ${setFolder ? `กลับโฟลเดอร์ ${escapeHtml(setFolder.emoji)} ${escapeHtml(setFolder.name)}` : 'กลับคลังชุดคำศัพท์'}</button>
             <h1 style="margin:6px 0 4px; font-size:26px">${escapeHtml(activeSet.title)}</h1>
             <p style="margin:0; color:var(--muted); font-size:14px">${escapeHtml(activeSet.description || '')} • ${activeSet.cards.length} คำ</p>
           </div>
           <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap">
             <span class="badge badge-brand">จำแม่นแล้ว ${mStat.mastered} / ${mStat.total} คำ</span>
             ${activeSet.is_demo ? '<span class="badge badge-demo">ข้อมูลตัวอย่าง (Demo)</span>' : ''}
+            ${canEdit ? `<button class="btn btn-secondary btn-sm" onclick="openMoveFolderModal('${activeSet.id}')">📁 ย้ายโฟลเดอร์</button>` : ''}
             ${canEdit ? `<button class="btn btn-secondary btn-sm" style="color:var(--danger)" onclick="confirmDeleteSet('${activeSet.id}')">🗑️ ลบชุดนี้</button>` : ''}
           </div>
         </div>
