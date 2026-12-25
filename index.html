@@ -1,0 +1,2371 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>TATC VocabStudio — ระบบฝึกคำศัพท์ 8 คอลัมน์ (Quizlet Style + Supabase)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    :root {
+      --bg: #f6f7fb;
+      --surface: #ffffff;
+      --surface-alt: #f0f3fa;
+      --border: #e2e6f0;
+      --ink: #171a26;
+      --muted: #5d667d;
+      --brand: #4255ff;
+      --brand-hover: #3142db;
+      --brand-soft: #eef0ff;
+      --brand-ink: #ffffff;
+      --accent: #ffcd1f;
+      --success: #16a36a;
+      --success-soft: #e8f8f0;
+      --danger: #e13b4a;
+      --danger-soft: #fdebed;
+      --warn: #d97706;
+      --warn-soft: #fef3c7;
+      --radius: 14px;
+      --radius-sm: 10px;
+      --shadow: 0 2px 8px rgba(23, 26, 38, 0.06), 0 1px 2px rgba(23, 26, 38, 0.04);
+      --shadow-lg: 0 12px 32px rgba(23, 26, 38, 0.12);
+      --font: "Plus Jakarta Sans", "Noto Sans Thai", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    :root[data-theme="dark"] {
+      --bg: #0f121a;
+      --surface: #171c28;
+      --surface-alt: #1f2637;
+      --border: #2a3247;
+      --ink: #f1f5f9;
+      --muted: #9aa6c0;
+      --brand: #6374ff;
+      --brand-hover: #5264f5;
+      --brand-soft: #222b49;
+      --brand-ink: #ffffff;
+      --success: #22c57e;
+      --success-soft: #133124;
+      --danger: #f87171;
+      --danger-soft: #351a1d;
+      --warn: #fbbf24;
+      --warn-soft: #332612;
+      --shadow: 0 2px 8px rgba(0, 0, 0, 0.35), 0 1px 2px rgba(0, 0, 0, 0.25);
+      --shadow-lg: 0 12px 32px rgba(0, 0, 0, 0.5);
+    }
+    :root[data-theme="dark"] .badge-cefr { background: #262e52; color: #c7d2fe; }
+    :root[data-theme="dark"] tr:hover td { background: #1c2233; }
+    :root[data-theme="dark"] .alert-info { color: #c7d2fe; }
+    :root[data-theme="dark"] .alert-warn { color: #fde68a; }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: var(--font);
+      color: var(--ink);
+      background: var(--bg);
+      line-height: 1.55;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .logo {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 800;
+      font-size: 20px;
+      color: var(--brand);
+      cursor: pointer;
+    }
+    .logo-mark {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      background: var(--brand);
+      color: #fff;
+      display: grid;
+      place-items: center;
+      font-size: 18px;
+      font-weight: 800;
+    }
+    .topbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .container {
+      max-width: 1160px;
+      margin: 0 auto;
+      padding: 24px 20px 64px;
+    }
+
+    .btn {
+      font: inherit;
+      font-weight: 600;
+      font-size: 14px;
+      padding: 9px 16px;
+      border-radius: var(--radius-sm);
+      border: 1px solid transparent;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: all 0.15s ease;
+      text-decoration: none;
+    }
+    .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+    .btn-primary { background: var(--brand); color: var(--brand-ink); }
+    .btn-primary:hover:not(:disabled) { background: var(--brand-hover); }
+    .btn-secondary { background: var(--surface); color: var(--ink); border-color: var(--border); }
+    .btn-secondary:hover:not(:disabled) { background: var(--surface-alt); }
+    .btn-ghost { background: transparent; color: var(--muted); }
+    .btn-ghost:hover:not(:disabled) { background: var(--surface-alt); color: var(--ink); }
+    .btn-success { background: var(--success); color: #fff; }
+    .btn-danger { background: var(--danger); color: #fff; }
+    .btn-warn { background: var(--warn); color: #fff; }
+    .btn-sm { padding: 6px 12px; font-size: 13px; }
+    .btn:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+    }
+    .badge-demo { background: var(--warn-soft); color: var(--warn); cursor: pointer; }
+    .badge-live { background: var(--success-soft); color: var(--success); cursor: pointer; }
+    .badge-brand { background: var(--brand-soft); color: var(--brand); }
+    .badge-cefr { background: #e0e7ff; color: #3730a3; }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 20px;
+    }
+    .grid-sets {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+      gap: 16px;
+      margin-top: 16px;
+    }
+    .set-card {
+      cursor: pointer;
+      transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .set-card:hover {
+      transform: translateY(-2px);
+      box-shadow: var(--shadow-lg);
+      border-color: var(--brand);
+    }
+
+    .mode-bar {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin: 16px 0 20px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--border);
+    }
+    .mode-tab {
+      padding: 8px 14px;
+      border-radius: var(--radius-sm);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      font: inherit;
+      font-weight: 600;
+      font-size: 14px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .mode-tab.active {
+      background: var(--brand);
+      color: #fff;
+      border-color: var(--brand);
+    }
+
+    /* Flashcard 3D */
+    .flashcard-wrap {
+      max-width: 720px;
+      margin: 0 auto;
+    }
+    .flashcard-scene {
+      perspective: 1200px;
+      height: 360px;
+      cursor: pointer;
+      user-select: none;
+    }
+    .flashcard-inner {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      transition: transform 0.52s cubic-bezier(0.22, 1, 0.36, 1);
+      transform-style: preserve-3d;
+    }
+    .flashcard-inner.flipped {
+      transform: rotateY(180deg);
+    }
+    .flashcard-face {
+      position: absolute;
+      inset: 0;
+      backface-visibility: hidden;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      box-shadow: var(--shadow-lg);
+      padding: 28px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .flashcard-back {
+      transform: rotateY(180deg);
+      overflow-y: auto;
+    }
+    .fc-word {
+      font-size: clamp(28px, 5vw, 42px);
+      font-weight: 800;
+      text-align: center;
+      margin: auto 0 6px;
+      letter-spacing: -0.02em;
+    }
+    .fc-pron {
+      text-align: center;
+      font-size: 18px;
+      color: var(--brand);
+      font-weight: 600;
+      margin: 0 0 auto;
+    }
+    .fc-meaning {
+      font-size: 26px;
+      font-weight: 700;
+      color: var(--brand);
+      margin-bottom: 10px;
+      text-align: center;
+    }
+    .fc-detail-row {
+      font-size: 14px;
+      padding: 6px 10px;
+      background: var(--surface-alt);
+      border-radius: 8px;
+      margin-bottom: 6px;
+    }
+    .fc-detail-row strong { color: var(--muted); font-weight: 600; margin-right: 6px; }
+    .fc-img {
+      max-width: 100%;
+      max-height: 130px;
+      object-fit: contain;
+      border-radius: 10px;
+      margin: 0 auto 10px;
+      display: block;
+      background: var(--surface-alt);
+    }
+    .thumb-img {
+      width: 44px;
+      height: 44px;
+      object-fit: cover;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      display: block;
+    }
+    .wiki-box {
+      margin-top: 10px;
+      padding: 12px;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+    }
+    .wiki-results-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      margin-top: 10px;
+    }
+    .wiki-thumb-btn {
+      padding: 0;
+      border: 2px solid var(--border);
+      border-radius: 8px;
+      overflow: hidden;
+      background: var(--surface);
+      cursor: pointer;
+      aspect-ratio: 1 / 1;
+      transition: transform 0.12s ease, border-color 0.12s ease;
+    }
+    .wiki-thumb-btn:hover { border-color: var(--brand); transform: scale(1.03); }
+    .wiki-thumb-btn.selected { border-color: var(--brand); box-shadow: 0 0 0 2px var(--brand-soft); }
+    .wiki-thumb-btn img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+    .filter-bar {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+    .mastery-track {
+      height: 12px;
+      background: var(--surface-alt);
+      border-radius: 999px;
+      overflow: hidden;
+      display: flex;
+      margin: 12px 0;
+    }
+    .mastery-seg-ok { background: var(--success); height: 100%; transition: width 0.3s ease; }
+    .mastery-seg-mid { background: var(--accent); height: 100%; transition: width 0.3s ease; }
+    .stat-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 12px;
+      margin-top: 12px;
+    }
+    .stat-box {
+      background: var(--surface-alt);
+      border-radius: var(--radius-sm);
+      padding: 14px;
+      text-align: center;
+    }
+    .stat-val { font-size: 26px; font-weight: 800; line-height: 1.2; }
+    .stat-lbl { font-size: 12px; color: var(--muted); margin-top: 4px; font-weight: 600; }
+    .rank-badge {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      display: inline-grid;
+      place-items: center;
+      font-weight: 800;
+      font-size: 13px;
+      background: var(--surface-alt);
+      color: var(--muted);
+    }
+    .rank-1 { background: #fef3c7; color: #b45309; }
+    .rank-2 { background: #e2e8f0; color: #334155; }
+    .rank-3 { background: #ffedd5; color: #c2410c; }
+
+    .fc-controls {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-top: 16px;
+      flex-wrap: wrap;
+    }
+    .srs-bar {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-top: 14px;
+    }
+
+    .progress-track {
+      height: 8px;
+      background: var(--border);
+      border-radius: 999px;
+      overflow: hidden;
+      margin-bottom: 16px;
+    }
+    .progress-fill {
+      height: 100%;
+      background: var(--brand);
+      transition: width 0.25s ease;
+    }
+
+    .choice-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 12px;
+      margin-top: 16px;
+    }
+    .choice-btn {
+      text-align: left;
+      padding: 16px;
+      border-radius: var(--radius-sm);
+      border: 2px solid var(--border);
+      background: var(--surface);
+      color: var(--ink);
+      font: inherit;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .choice-btn:hover:not(:disabled) { border-color: var(--brand); background: var(--brand-soft); }
+    .choice-btn.correct { border-color: var(--success); background: var(--success-soft); color: var(--success); }
+    .choice-btn.wrong { border-color: var(--danger); background: var(--danger-soft); color: var(--danger); }
+
+    .match-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+      gap: 12px;
+    }
+    .match-tile {
+      min-height: 92px;
+      padding: 12px;
+      border-radius: var(--radius-sm);
+      border: 2px solid var(--border);
+      background: var(--surface);
+      color: var(--ink);
+      font: inherit;
+      font-weight: 600;
+      font-size: 14px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      transition: all 0.15s ease;
+    }
+    .match-tile:hover:not(.matched) { border-color: var(--brand); }
+    .match-tile.selected { border-color: var(--brand); background: var(--brand-soft); transform: scale(1.02); }
+    .match-tile.matched { opacity: 0.22; pointer-events: none; border-color: var(--success); }
+    .match-tile.wrong { border-color: var(--danger); background: var(--danger-soft); }
+
+    .table-wrap {
+      overflow-x: auto;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      margin-top: 12px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13.5px;
+      min-width: 900px;
+    }
+    th, td {
+      padding: 11px 14px;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+    th {
+      background: var(--surface-alt);
+      font-weight: 700;
+      color: var(--muted);
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+    tr:hover td { background: #fafbfe; }
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(17, 20, 32, 0.52);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 100;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      background: var(--surface);
+      border-radius: 18px;
+      max-width: 580px;
+      width: 100%;
+      max-height: 90vh;
+      overflow-y: auto;
+      padding: 24px;
+      box-shadow: var(--shadow-lg);
+    }
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 16px;
+    }
+    .modal-header h2 { margin: 0; font-size: 20px; }
+    .field { margin-bottom: 14px; }
+    .field label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 5px; color: var(--muted); }
+    .input, textarea, select {
+      width: 100%;
+      font: inherit;
+      font-size: 14px;
+      padding: 10px 12px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--ink);
+    }
+    .input:focus, textarea:focus, select:focus {
+      outline: none;
+      border-color: var(--brand);
+      box-shadow: 0 0 0 3px var(--brand-soft);
+    }
+    .alert {
+      padding: 10px 14px;
+      border-radius: var(--radius-sm);
+      font-size: 13px;
+      margin-bottom: 14px;
+    }
+    .alert-info { background: var(--brand-soft); color: #283593; }
+    .alert-warn { background: var(--warn-soft); color: #92400e; }
+    .alert-error { background: var(--danger-soft); color: var(--danger); }
+
+    .flex-between { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+    .empty-state { text-align: center; padding: 48px 20px; color: var(--muted); }
+    .kbd {
+      display: inline-block;
+      padding: 2px 6px;
+      font-size: 11px;
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      background: var(--surface-alt);
+      color: var(--muted);
+    }
+
+    @media (max-width: 640px) {
+      .flashcard-scene { height: 390px; }
+      .srs-bar { grid-template-columns: 1fr; }
+    }
+  </style>
+<style data-link-removed-style>a[data-link-removed],a[href*="zPythonSafez"]:not([onclick]){pointer-events:none!important;cursor:default!important;opacity:.6}</style></head>
+<body>
+  <header class="topbar">
+    <div class="logo" onclick="goHome()" title="กลับหน้าหลัก">
+      <div class="logo-mark">V</div>
+      <span>TATC VocabStudio</span>
+    </div>
+    <div class="topbar-actions">
+      <button class="btn btn-secondary btn-sm" id="themeToggleBtn" onclick="toggleTheme()" title="สลับโหมดมืด/สว่าง" aria-label="สลับโหมดมืด/สว่าง">🌙</button>
+      <span id="connBadge" class="badge badge-demo" onclick="openConfigModal()" title="คลิกเพื่อตั้งค่าการเชื่อมต่อ Supabase">
+        ● โหมดทดลอง (Demo) — ตั้งค่า Supabase
+      </span>
+      <div id="authArea" style="display:flex; gap:8px; align-items:center;"></div>
+    </div>
+  </header>
+
+  <main class="container" id="appMain"></main>
+
+  <!-- Modal: Supabase Config -->
+  <div class="modal-backdrop" id="configModal">
+    <div class="modal">
+      <div class="modal-header">
+        <h2>เชื่อมต่อ Supabase (Production)</h2>
+        <button class="btn btn-ghost btn-sm" onclick="closeModal('configModal')">✕</button>
+      </div>
+      <div class="alert alert-info">
+        นำ <strong>Project URL</strong> และ <strong>Publishable / Anon Key</strong> จาก Supabase Dashboard (Settings → API) มาวางด้านล่าง เพื่อเปิดใช้งานระบบ Login ครู-นักเรียน และบันทึกความคืบหน้าจริง
+      </div>
+      <div class="field">
+        <label>Supabase Project URL</label>
+        <input class="input" id="cfgUrl" placeholder="about:invalid#zPythonSafez" />
+      </div>
+      <div class="field">
+        <label>Supabase Publishable / Anon Key (public)</label>
+        <input class="input" id="cfgKey" placeholder="sb_publishable_... หรือ eyJhbGci..." />
+      </div>
+      <div id="cfgError" class="alert alert-error" style="display:none"></div>
+      <div class="flex-between">
+        <button class="btn btn-secondary" onclick="resetToDemo()">กลับไปใช้โหมด Demo</button>
+        <button class="btn btn-primary" onclick="saveSupabaseConfig()">บันทึกและเชื่อมต่อ</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Auth -->
+  <div class="modal-backdrop" id="authModal">
+    <div class="modal">
+      <div class="modal-header">
+        <h2 id="authTitle">เข้าสู่ระบบ</h2>
+        <button class="btn btn-ghost btn-sm" onclick="closeModal('authModal')">✕</button>
+      </div>
+      <div class="field">
+        <label>อีเมล หรือ รหัสนักเรียน (เช่น std001)</label>
+        <input class="input" id="authEmail" placeholder="std001 หรือ teacher@school.ac.th" />
+      </div>
+      <div class="field">
+        <label>รหัสผ่าน</label>
+        <input class="input" id="authPass" type="password" placeholder="อย่างน้อย 6 ตัวอักษร" />
+      </div>
+      <div id="signupFields" style="display:none">
+        <div class="field">
+          <label>ชื่อ-นามสกุล (Display Name)</label>
+          <input class="input" id="authName" placeholder="เช่น นายสมชาย ใจดี" />
+        </div>
+        <div class="field">
+          <label>ห้องเรียน / กลุ่มเรียน</label>
+          <input class="input" id="authClass" placeholder="เช่น ปวช.2/1 ยานยนต์" />
+        </div>
+        <div class="alert alert-info" style="margin-bottom:10px">
+          บัญชีที่สมัครใหม่จากหน้าเว็บจะได้รับสิทธิ์เป็น <strong>นักเรียน (Student)</strong> โดยอัตโนมัติ (สิทธิ์ครูผู้สอนกำหนดผ่าน Supabase เพื่อความปลอดภัย)
+        </div>
+      </div>
+      <div id="authError" class="alert alert-error" style="display:none"></div>
+      <div class="flex-between">
+        <button class="btn btn-ghost btn-sm" id="authToggleBtn" onclick="toggleAuthMode()">ยังไม่มีบัญชี? สมัครสมาชิก</button>
+        <button class="btn btn-primary" id="authSubmitBtn" onclick="submitAuth()">เข้าสู่ระบบ</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Create Study Set + Import CSV -->
+  <div class="modal-backdrop" id="setModal">
+    <div class="modal">
+      <div class="modal-header">
+        <h2>สร้างชุดคำศัพท์ใหม่ (8 คอลัมน์)</h2>
+        <button class="btn btn-ghost btn-sm" onclick="closeModal('setModal')">✕</button>
+      </div>
+      <div class="field">
+        <label>ชื่อชุดคำศัพท์</label>
+        <input class="input" id="setTitleInput" placeholder="เช่น Automotive EV Safety Unit 1" />
+      </div>
+      <div class="field">
+        <label>คำอธิบาย</label>
+        <input class="input" id="setDescInput" placeholder="คำศัพท์พื้นฐานสำหรับนักศึกษาสาขาช่างยนต์ไฟฟ้า" />
+      </div>
+      <div class="field">
+        <label>นำเข้าไฟล์ CSV (เลือกไฟล์ .csv) — ไม่บังคับ</label>
+        <input class="input" type="file" id="csvFileInput" accept=".csv,.txt" onchange="handleCsvFile(event)" />
+      </div>
+      <div class="field">
+        <label>หรือวางข้อมูล CSV / Tab จาก Excel (เรียงตาม 8 คอลัมน์ + คอลัมน์ที่ 9: URL รูปภาพ ถ้ามี)</label>
+        <textarea id="csvPasteInput" rows="5" placeholder="achieve,อะชีฟ,v.,B1,to succeed in reaching a goal,บรรลุผลสำเร็จ,achieve a goal / achieve success,She worked hard to achieve her goals."></textarea>
+      </div>
+      <div id="setModalError" class="alert alert-error" style="display:none"></div>
+      <div class="flex-between">
+        <button class="btn btn-secondary" onclick="closeModal('setModal')">ยกเลิก</button>
+        <button class="btn btn-primary" onclick="createStudySet()">บันทึกชุดคำศัพท์</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Add / Edit Single Card -->
+  <div class="modal-backdrop" id="cardModal">
+    <div class="modal">
+      <div class="modal-header">
+        <h2 id="cardModalTitle">เพิ่มคำศัพท์ใหม่ (8 คอลัมน์)</h2>
+        <button class="btn btn-ghost btn-sm" onclick="closeModal('cardModal')">✕</button>
+      </div>
+      <div class="field"><label>1. คำศัพท์ (English Word) *</label><input class="input" id="cWord" placeholder="เช่น brake"></div>
+      <div class="field"><label>2. คำอ่านภาษาไทย</label><input class="input" id="cPron" placeholder="เช่น เบรค"></div>
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px">
+        <div class="field"><label>3. ชนิดของคำ</label><input class="input" id="cPos" placeholder="n. / v. / adj."></div>
+        <div class="field"><label>4. ระดับ CEFR</label><input class="input" id="cCefr" placeholder="A1 - C2"></div>
+      </div>
+      <div class="field"><label>5. คำนิยามภาษาอังกฤษ</label><input class="input" id="cDef" placeholder="a device for slowing or stopping a vehicle"></div>
+      <div class="field"><label>6. ความหมายภาษาไทย *</label><input class="input" id="cThai" placeholder="ห้ามล้อ / เบรค"></div>
+      <div class="field"><label>7. Collocations (คำที่ใช้คู่กัน)</label><input class="input" id="cColl" placeholder="apply the brake / brake pad"></div>
+      <div class="field"><label>8. ประโยคตัวอย่าง (Example)</label><input class="input" id="cEx" placeholder="Check the brake pads before driving."></div>
+      <div class="field">
+        <label>9. URL รูปภาพประกอบ (ไม่บังคับ — วางลิงก์ภาพ หรือค้นหาจาก Wikimedia Commons)</label>
+        <div style="display:flex; gap:8px; flex-wrap:wrap">
+          <input class="input" id="cImg" placeholder="วางลิงก์รูปภาพ (เช่น ลิงก์ .jpg / .png)" style="flex:1; min-width:200px" oninput="previewCardImage()">
+          <button type="button" class="btn btn-secondary btn-sm" onclick="openGoogleImageSearch()">🔍 Google</button>
+        </div>
+        <div class="wiki-box">
+          <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center">
+            <input class="input" id="wikiQuery" placeholder="พิมพ์คำค้นหารูปใน Wikimedia Commons (เช่น engine, battery)..." style="flex:1; min-width:180px" onkeydown="if(event.key==='Enter'){event.preventDefault();searchWikimediaImages();}">
+            <button type="button" class="btn btn-primary btn-sm" id="wikiSearchBtn" onclick="searchWikimediaImages()">🖼️ ค้นหารูป Wikimedia</button>
+          </div>
+          <div id="wikiStatus" style="font-size:12px; color:var(--muted); margin-top:6px"></div>
+          <div id="wikiResults" class="wiki-results-grid" style="display:none"></div>
+        </div>
+        <img id="cImgPreview" class="fc-img" style="display:none; margin-top:8px" alt="ตัวอย่างรูปภาพ">
+      </div>
+      <div id="cardModalError" class="alert alert-error" style="display:none"></div>
+      <div class="flex-between">
+        <button class="btn btn-secondary" onclick="closeModal('cardModal')">ยกเลิก</button>
+        <button class="btn btn-primary" id="saveCardBtn" onclick="saveNewCard()">เพิ่มคำศัพท์</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: In-Page Confirm -->
+  <div class="modal-backdrop" id="confirmModal">
+    <div class="modal" style="max-width:420px">
+      <div class="modal-header">
+        <h2 id="confirmTitle">ยืนยันการลบ</h2>
+        <button class="btn btn-ghost btn-sm" onclick="closeModal('confirmModal')">✕</button>
+      </div>
+      <p id="confirmMessage" style="margin:0 0 20px; color:var(--muted); font-size:14px"></p>
+      <div class="flex-between">
+        <button class="btn btn-secondary" onclick="closeModal('confirmModal')">ยกเลิก</button>
+        <button class="btn btn-danger" id="confirmOkBtn">ยืนยันลบ</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. Supabase Configuration (Optional hardcode for deployment)
+    // =========================================================================
+    const DEFAULT_SUPABASE_URL = 'https://herypwibhixgnakylzii.supabase.co';
+    const DEFAULT_SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imhlcnlwd2liaGl4Z25ha3lsemlpIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTgwNjc0NTUsImV4cCI6MjExMzY0MzQ1NX0.PG1peshxVjvoHOL2tvHPYM7Tp7HMr58uA9ULI7lfzik';
+
+    let sbClient = null;
+    let isLive = false;
+    let currentUser = null;
+    let currentProfile = null;
+    let isSignupMode = false;
+
+    // =========================================================================
+    // 2. Sample Data (Clearly marked as Demo) & App State
+    // =========================================================================
+    const DEMO_SETS = [
+      {
+        id: 'demo-set-1',
+        title: 'Sample Data: Vocational EV & Workshop English',
+        description: 'ข้อมูลตัวอย่าง (Demo) — คำศัพท์พื้นฐาน 8 คอลัมน์สำหรับฝึกใช้งานทุกโหมด',
+        is_demo: true,
+        cards: [
+          {
+            id: 'd1', english_word: 'voltage', thai_pronunciation: 'โวลเทจ', part_of_speech: 'n.',
+            cefr_level: 'B1', definition: 'electrical force measured in volts',
+            thai_meaning: 'แรงดันไฟฟ้า', collocations: 'high voltage / voltage drop',
+            example_sentence: 'Always wear insulated gloves when testing high voltage cables.'
+          },
+          {
+            id: 'd2', english_word: 'insulate', thai_pronunciation: 'อินซิวเลท', part_of_speech: 'v.',
+            cefr_level: 'B2', definition: 'to cover something to stop electricity or heat escaping',
+            thai_meaning: 'หุ้มฉนวน / ป้องกันไฟรั่ว', collocations: 'insulated tools / insulate wires',
+            example_sentence: 'Technicians must use insulated tools on electric vehicles.'
+          },
+          {
+            id: 'd3', english_word: 'diagnose', thai_pronunciation: 'ไดแอกโนส', part_of_speech: 'v.',
+            cefr_level: 'B2', definition: 'to identify the cause of a problem or fault',
+            thai_meaning: 'วินิจฉัย / ตรวจหาสาเหตุความผิดปกติ', collocations: 'diagnose a fault / diagnostic scan',
+            example_sentence: 'Use the OBD scanner to diagnose the battery warning light.'
+          },
+          {
+            id: 'd4', english_word: 'torque', thai_pronunciation: 'ทอร์ค', part_of_speech: 'n.',
+            cefr_level: 'B2', definition: 'a twisting force that causes rotation',
+            thai_meaning: 'แรงบิด', collocations: 'torque wrench / tighten to torque',
+            example_sentence: 'Tighten the wheel lug nuts using a calibrated torque wrench.'
+          },
+          {
+            id: 'd5', english_word: 'coolant', thai_pronunciation: 'คูลแลนท์', part_of_speech: 'n.',
+            cefr_level: 'B1', definition: 'a liquid used to keep an engine or battery from overheating',
+            thai_meaning: 'น้ำยาหล่อเย็น', collocations: 'coolant level / coolant leak',
+            example_sentence: 'Check the battery coolant level before starting the road test.'
+          },
+          {
+            id: 'd6', english_word: 'hazard', thai_pronunciation: 'แฮซเซิร์ด', part_of_speech: 'n.',
+            cefr_level: 'B1', definition: 'something that is dangerous and likely to cause damage',
+            thai_meaning: 'อันตราย / สิ่งที่เป็นภัย', collocations: 'safety hazard / hazard warning',
+            example_sentence: 'Spilled oil on the workshop floor is a serious slip hazard.'
+          }
+        ]
+      }
+    ];
+
+    let studySets = [];
+    let activeSet = null;
+    let activeMode = 'flashcards';
+    let srsProgressMap = {}; // card_id -> progress object
+    let sessionsLog = [];
+    let leaderboardRows = [];
+    let editingCardId = null;
+    let wordSearchQuery = '';
+    let wordCefrFilter = '';
+
+    // Flashcard state
+    let fcIndex = 0;
+    let fcFlipped = false;
+    let fcDueOnly = false;
+    let fcWeakOnly = false;
+    let fcDeck = [];
+
+    // Learn state
+    let learnQueue = [];
+    let learnTotal = 0;
+    let learnCorrect = 0;
+    let learnAnswered = false;
+    let learnFeedback = null;
+
+    // Match state
+    let matchTiles = [];
+    let matchSelected = [];
+    let matchMatchedCount = 0;
+    let matchStartTime = 0;
+    let matchPenalty = 0;
+    let matchTimerId = null;
+    let matchElapsed = '0.0';
+    let matchFinished = false;
+
+    // Test state
+    let testQuestions = [];
+    let testSubmitted = false;
+    let testScore = 0;
+
+    // =========================================================================
+    // 3. Init & Supabase Connection
+    // =========================================================================
+    function getSavedConfig() {
+      let url = DEFAULT_SUPABASE_URL;
+      let key = DEFAULT_SUPABASE_KEY;
+      try {
+        url = localStorage.getItem('vs_sb_url') || url;
+        key = localStorage.getItem('vs_sb_key') || key;
+      } catch (e) {}
+      return { url, key };
+    }
+
+    async function initApp() {
+      const { url, key } = getSavedConfig();
+      if (url && key && window.supabase) {
+        try {
+          sbClient = window.supabase.createClient(url, key);
+          isLive = true;
+          const { data: { session } } = await sbClient.auth.getSession();
+          if (session?.user) {
+            currentUser = session.user;
+            await loadUserProfile();
+          }
+          sbClient.auth.onAuthStateChange(async (_event, session) => {
+            currentUser = session?.user || null;
+            if (currentUser) await loadUserProfile();
+            else currentProfile = null;
+            renderTopbar();
+            await loadSets();
+          });
+        } catch (err) {
+          console.error('Supabase init error:', err);
+          isLive = false;
+          sbClient = null;
+        }
+      }
+      renderTopbar();
+      await loadSets();
+    }
+
+    async function loadUserProfile() {
+      if (!sbClient || !currentUser) return;
+      const { data, error } = await sbClient.from('profiles').select('*').eq('id', currentUser.id).maybeSingle();
+      if (error) {
+        console.error('loadUserProfile error:', error);
+        currentProfile = { id: currentUser.id, display_name: currentUser.email, role: 'student', profile_error: error.message };
+        return;
+      }
+      if (data) {
+        currentProfile = {
+          ...data,
+          role: String(data.role || 'student').trim().toLowerCase()
+        };
+      } else {
+        currentProfile = { id: currentUser.id, display_name: currentUser.email, role: 'student', missing_profile: true };
+      }
+    }
+
+    async function refreshProfile() {
+      if (!sbClient || !currentUser) return;
+      await loadUserProfile();
+      renderTopbar();
+      renderMain();
+    }
+
+    async function loadSets() {
+      if (isLive && sbClient) {
+        const { data: sets, error } = await sbClient
+          .from('study_sets')
+          .select('*, cards(*)')
+          .order('created_at', { ascending: false });
+
+        if (!error && sets) {
+          studySets = sets.map(s => ({
+            ...s,
+            cards: (s.cards || []).sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0))
+          }));
+          if (currentUser) {
+            const { data: prog } = await sbClient.from('user_card_progress').select('*').eq('user_id', currentUser.id);
+            srsProgressMap = {};
+            (prog || []).forEach(p => { srsProgressMap[p.card_id] = p; });
+          }
+        } else {
+          studySets = [];
+        }
+      } else {
+        studySets = JSON.parse(JSON.stringify(DEMO_SETS));
+      }
+      if (activeSet) {
+        activeSet = studySets.find(s => s.id === activeSet.id) || null;
+      }
+      renderMain();
+    }
+
+    // =========================================================================
+    // 4. Topbar & Modals
+    // =========================================================================
+    function renderTopbar() {
+      const badge = document.getElementById('connBadge');
+      if (isLive) {
+        badge.className = 'badge badge-live';
+        badge.textContent = '● เชื่อมต่อ Supabase แล้ว';
+      } else {
+        badge.className = 'badge badge-demo';
+        badge.textContent = '● โหมดทดลอง (Demo) — ตั้งค่า Supabase';
+      }
+
+      const authArea = document.getElementById('authArea');
+      if (!isLive) {
+        authArea.innerHTML = `<span class="badge badge-brand">โหมดผู้ทดลอง (Demo)</span>`;
+        return;
+      }
+      if (currentUser) {
+        const roleLabel = currentProfile?.role === 'teacher' ? 'ครูผู้สอน' : 'นักเรียน';
+        const name = escapeHtml(currentProfile?.display_name || currentUser.email);
+        authArea.innerHTML = `
+          <span class="badge badge-brand">${name} (${roleLabel})</span>
+          <button class="btn btn-ghost btn-sm" onclick="refreshProfile()" title="รีเฟรชสิทธิ์จาก Supabase">↻</button>
+          <button class="btn btn-secondary btn-sm" onclick="logout()">ออกจากระบบ</button>
+        `;
+      } else {
+        authArea.innerHTML = `<button class="btn btn-primary btn-sm" onclick="openAuthModal()">เข้าสู่ระบบ / สมัคร</button>`;
+      }
+    }
+
+    function openConfigModal() {
+      const { url, key } = getSavedConfig();
+      document.getElementById('cfgUrl').value = url;
+      document.getElementById('cfgKey').value = key;
+      document.getElementById('cfgError').style.display = 'none';
+      document.getElementById('configModal').classList.add('open');
+    }
+
+    function saveSupabaseConfig() {
+      let url = document.getElementById('cfgUrl').value.trim();
+      const key = document.getElementById('cfgKey').value.trim();
+      const err = document.getElementById('cfgError');
+      if (!url || !key) {
+        err.textContent = 'กรุณากรอกทั้ง Project URL และ Key';
+        err.style.display = 'block';
+        return;
+      }
+      if (/^[a-z0-9]{15,30}$/i.test(url)) {
+        url = about:invalid#zPythonSafez;
+      } else if (!/^https?:\/\//i.test(url)) {
+        url = about:invalid#zPythonSafez;
+      }
+      url = url.replace(/\/+$/, '');
+      if (!/^https:\/\/[a-z0-9-]+\.supabase\.co$/i.test(url)) {
+        err.textContent = 'Project URL ไม่ถูกต้อง (ตัวอย่างที่ถูก: about:invalid#zPythonSafez — นำมาจาก Supabase > Settings > Data API)';
+        err.style.display = 'block';
+        return;
+      }
+      if (key.startsWith('sb_secret_')) {
+        err.textContent = 'ห้ามใช้ Secret key ในหน้าเว็บ กรุณาใช้ Publishable key (sb_publishable_...) หรือ Anon key';
+        err.style.display = 'block';
+        return;
+      }
+      try {
+        localStorage.setItem('vs_sb_url', url);
+        localStorage.setItem('vs_sb_key', key);
+      } catch (e) {}
+      closeModal('configModal');
+      activeSet = null;
+      initApp();
+    }
+
+    function resetToDemo() {
+      try {
+        localStorage.removeItem('vs_sb_url');
+        localStorage.removeItem('vs_sb_key');
+      } catch (e) {}
+      sbClient = null;
+      isLive = false;
+      currentUser = null;
+      currentProfile = null;
+      activeSet = null;
+      closeModal('configModal');
+      renderTopbar();
+      loadSets();
+    }
+
+    function openAuthModal() {
+      isSignupMode = false;
+      updateAuthModalUI();
+      document.getElementById('authError').style.display = 'none';
+      document.getElementById('authModal').classList.add('open');
+    }
+
+    function toggleAuthMode() {
+      isSignupMode = !isSignupMode;
+      updateAuthModalUI();
+    }
+
+    function updateAuthModalUI() {
+      document.getElementById('authTitle').textContent = isSignupMode ? 'สมัครสมาชิกใหม่' : 'เข้าสู่ระบบ';
+      document.getElementById('authSubmitBtn').textContent = isSignupMode ? 'สมัครสมาชิก' : 'เข้าสู่ระบบ';
+      document.getElementById('authToggleBtn').textContent = isSignupMode ? 'มีบัญชีแล้ว? เข้าสู่ระบบ' : 'ยังไม่มีบัญชี? สมัครสมาชิก';
+      document.getElementById('signupFields').style.display = isSignupMode ? 'block' : 'none';
+    }
+
+    async function submitAuth() {
+      const rawEmail = document.getElementById('authEmail').value.trim();
+      const password = document.getElementById('authPass').value;
+      const errEl = document.getElementById('authError');
+      errEl.style.display = 'none';
+      if (!rawEmail || !password) {
+        errEl.textContent = 'กรุณากรอกอีเมล/รหัสนักเรียน และรหัสผ่าน';
+        errEl.style.display = 'block';
+        return;
+      }
+      const email = rawEmail.includes('@') ? rawEmail : `${rawEmail}@tatc.local`;
+      try {
+        if (isSignupMode) {
+          const displayName = document.getElementById('authName').value.trim() || rawEmail;
+          const classGroup = document.getElementById('authClass').value.trim();
+          const { data, error } = await sbClient.auth.signUp({
+            email,
+            password,
+            options: {
+              data: {
+                display_name: displayName,
+                class_group: classGroup
+              }
+            }
+          });
+          if (error) throw error;
+          if (data?.user && !data?.session) {
+            errEl.className = 'alert alert-info';
+            errEl.textContent = 'สมัครสมาชิกสำเร็จ! หากโปรเจกต์ Supabase เปิด Confirm Email ไว้ กรุณายืนยันอีเมลก่อนเข้าสู่ระบบ (หรือปิด Confirm Email ใน Supabase Auth Settings)';
+            errEl.style.display = 'block';
+            return;
+          }
+          if (data?.user) {
+            currentUser = data.user;
+            await loadUserProfile();
+            renderTopbar();
+            await loadSets();
+          }
+        } else {
+          const { data, error } = await sbClient.auth.signInWithPassword({ email, password });
+          if (error) throw error;
+          if (data?.user) {
+            currentUser = data.user;
+            await loadUserProfile();
+            renderTopbar();
+            await loadSets();
+          }
+        }
+        closeModal('authModal');
+      } catch (err) {
+        errEl.className = 'alert alert-error';
+        errEl.textContent = err.message || 'เกิดข้อผิดพลาดในการยืนยันตัวตน';
+        errEl.style.display = 'block';
+      }
+    }
+
+    async function logout() {
+      clearMatchTimer();
+      if (sbClient) await sbClient.auth.signOut();
+      currentUser = null;
+      currentProfile = null;
+      activeSet = null;
+      srsProgressMap = {};
+      sessionsLog = [];
+      leaderboardRows = [];
+      renderTopbar();
+      renderMain();
+    }
+
+    function closeModal(id) {
+      document.getElementById(id).classList.remove('open');
+    }
+
+    function goHome() {
+      clearMatchTimer();
+      activeSet = null;
+      renderMain();
+    }
+
+    // =========================================================================
+    // 5. Library & Study Set Creation + CSV Import
+    // =========================================================================
+    function renderLibrary(main) {
+      const canCreate = !isLive || currentProfile?.role === 'teacher';
+      main.innerHTML = `
+        <div class="flex-between">
+          <div>
+            <h1 style="margin:0 0 4px; font-size:28px;">คลังชุดคำศัพท์ 8 คอลัมน์</h1>
+            <p style="margin:0; color:var(--muted);">ฝึกคำศัพท์แบบ Flashcards + Spaced Repetition (SRS), Learn, Match และ Test</p>
+          </div>
+          ${canCreate ? `<button class="btn btn-primary" onclick="openSetModal()">+ สร้างชุดคำศัพท์ / นำเข้า CSV</button>` : ''}
+        </div>
+
+        ${!isLive ? `
+          <div class="alert alert-warn" style="margin-top:16px">
+            <strong>โหมดทดลองใช้งาน (Demo Mode):</strong> ข้อมูลด้านล่างเป็นชุดคำศัพท์ตัวอย่าง คุณสามารถกดเข้าฝึกทุกโหมดหรือลองนำเข้า CSV ได้ทันที หากต้องการใช้งานจริงกับนักเรียน คลิกที่ป้าย <strong>ตั้งค่า Supabase</strong> ด้านบน
+          </div>
+        ` : (!currentUser ? `
+          <div class="alert alert-info" style="margin-top:16px">
+            กรุณา <strong>เข้าสู่ระบบ</strong> ด้านบนขวา เพื่อบันทึกคะแนนและความคืบหน้า SRS ของคุณ
+          </div>
+        ` : (currentUser && (currentProfile?.profile_error || currentProfile?.missing_profile) ? `
+          <div class="alert alert-error" style="margin-top:16px">
+            ${currentProfile.profile_error
+              ? `<strong>ไม่สามารถอ่านตาราง profiles ได้:</strong> ${escapeHtml(currentProfile.profile_error)}`
+              : `<strong>ไม่พบแถวโปรไฟล์ของบัญชีนี้:</strong> <code>${escapeHtml(currentUser.id)}</code> (${escapeHtml(currentUser.email)}) ในตาราง <code>profiles</code> จึงแสดงสิทธิ์เป็นนักเรียนชั่วคราว`}
+          </div>
+        ` : ''))}
+
+        ${studySets.length === 0 ? `
+          <div class="card empty-state" style="margin-top:20px">
+            <h3>ยังไม่มีชุดคำศัพท์</h3>
+            <p>${canCreate ? 'กดปุ่ม "+ สร้างชุดคำศัพท์ / นำเข้า CSV" เพื่อเพิ่มชุดคำศัพท์แรกของคุณ' : 'รอครูผู้สอนสร้างชุดคำศัพท์ในระบบ'}</p>
+          </div>
+        ` : `
+          <div class="grid-sets">
+            ${studySets.map(s => `
+              <div class="card set-card" onclick="openSet('${s.id}')">
+                <div>
+                  <div class="flex-between" style="margin-bottom:8px">
+                    <span class="badge badge-brand">${s.cards.length} คำศัพท์</span>
+                    <div style="display:flex; gap:6px; align-items:center">
+                      ${s.is_demo ? '<span class="badge badge-demo">Sample Data</span>' : ''}
+                      ${canCreate ? `<button class="btn btn-ghost btn-sm" style="color:var(--danger); padding:4px 8px" onclick="event.stopPropagation(); confirmDeleteSet('${s.id}')" title="ลบชุดคำศัพท์">🗑️</button>` : ''}
+                    </div>
+                  </div>
+                  <h3 style="margin:0 0 6px; font-size:18px">${escapeHtml(s.title)}</h3>
+                  <p style="margin:0; color:var(--muted); font-size:13.5px">${escapeHtml(s.description || 'ไม่มีคำอธิบาย')}</p>
+                </div>
+                <div style="font-size:13px; font-weight:700; color:var(--brand)">เริ่มฝึกคำศัพท์ →</div>
+              </div>
+            `).join('')}
+          </div>
+        `}
+      `;
+    }
+
+    function openSetModal() {
+      document.getElementById('setTitleInput').value = '';
+      document.getElementById('setDescInput').value = '';
+      document.getElementById('csvPasteInput').value = '';
+      document.getElementById('csvFileInput').value = '';
+      document.getElementById('setModalError').style.display = 'none';
+      document.getElementById('setModal').classList.add('open');
+    }
+
+    function handleCsvFile(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = ev => {
+        document.getElementById('csvPasteInput').value = ev.target.result || '';
+      };
+      reader.readAsText(file, 'UTF-8');
+    }
+
+    function parse8ColRows(rawText) {
+      const lines = rawText.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+      const cards = [];
+      lines.forEach((line, idx) => {
+        const delim = line.includes('\t') ? '\t' : ',';
+        const cols = [];
+        let cur = '', inQ = false;
+        for (let i = 0; i < line.length; i++) {
+          const ch = line[i];
+          if (ch === '"') inQ = !inQ;
+          else if (ch === delim && !inQ) { cols.push(cur.trim()); cur = ''; }
+          else cur += ch;
+        }
+        cols.push(cur.trim());
+        if (idx === 0 && /english|word|คำศัพท์/i.test(cols[0] || '')) return;
+        if (!cols[0]) return;
+        const cardObj = {
+          english_word: (cols[0] || '').trim(),
+          thai_pronunciation: (cols[1] || '').trim(),
+          part_of_speech: (cols[2] || '').trim(),
+          cefr_level: (cols[3] || '').trim(),
+          definition: (cols[4] || '').trim(),
+          thai_meaning: (cols[5] || cols[1] || '').trim(),
+          collocations: (cols[6] || '').trim(),
+          example_sentence: (cols[7] || '').trim(),
+          sort_order: idx
+        };
+        if ((cols[8] || '').trim()) cardObj.image_url = cols[8].trim();
+        cards.push(cardObj);
+      });
+      return cards;
+    }
+
+    async function createStudySet() {
+      const title = document.getElementById('setTitleInput').value.trim();
+      const desc = document.getElementById('setDescInput').value.trim();
+      const rawCsv = document.getElementById('csvPasteInput').value;
+      const errEl = document.getElementById('setModalError');
+      errEl.style.display = 'none';
+
+      if (!title) {
+        errEl.textContent = 'กรุณากรอกชื่อชุดคำศัพท์';
+        errEl.style.display = 'block';
+        return;
+      }
+
+      const parsedCards = parse8ColRows(rawCsv);
+      if (isLive && sbClient && currentUser) {
+        const { data: setRow, error } = await sbClient
+          .from('study_sets')
+          .insert({ title, description: desc, created_by: currentUser.id, is_published: true })
+          .select()
+          .single();
+        if (error) {
+          errEl.textContent = error.message;
+          errEl.style.display = 'block';
+          return;
+        }
+        if (parsedCards.length > 0) {
+          const { error: cardsErr } = await sbClient.from('cards').insert(parsedCards.map(c => ({ ...c, set_id: setRow.id })));
+          if (cardsErr) {
+            errEl.textContent = 'สร้างชุดคำศัพท์แล้ว แต่เพิ่มคำศัพท์ไม่สำเร็จ: ' + cardsErr.message;
+            errEl.style.display = 'block';
+            await loadSets();
+            return;
+          }
+        }
+        closeModal('setModal');
+        await loadSets();
+      } else {
+        const newSet = {
+          id: 'local-' + Date.now(),
+          title,
+          description: desc,
+          is_demo: false,
+          cards: parsedCards.map((c, i) => ({ ...c, id: 'c-' + Date.now() + '-' + i }))
+        };
+        studySets.unshift(newSet);
+        closeModal('setModal');
+        openSet(newSet.id);
+      }
+    }
+
+    // =========================================================================
+    // 6. Study Workspace & Modes
+    // =========================================================================
+    function openSet(setId) {
+      clearMatchTimer();
+      activeSet = studySets.find(s => s.id === setId) || null;
+      activeMode = 'flashcards';
+      wordSearchQuery = '';
+      wordCefrFilter = '';
+      initFlashcards();
+      renderMain();
+    }
+
+    function switchMode(mode) {
+      clearMatchTimer();
+      activeMode = mode;
+      if (mode === 'flashcards') initFlashcards();
+      if (mode === 'learn') initLearn();
+      if (mode === 'match') initMatch();
+      if (mode === 'test') initTest();
+      if (mode === 'leaderboard') loadLeaderboard();
+      if (mode === 'teacher') loadTeacherSessions();
+      renderMain();
+    }
+
+    function getMasteryStats(cards) {
+      let mastered = 0, learning = 0, fresh = 0;
+      (cards || []).forEach(c => {
+        const p = srsProgressMap[c.id];
+        if (!p) fresh++;
+        else if (p.repetitions >= 2 || p.interval_days >= 6) mastered++;
+        else learning++;
+      });
+      return { mastered, learning, fresh, total: (cards || []).length };
+    }
+
+    function renderMain() {
+      const main = document.getElementById('appMain');
+      if (!activeSet) {
+        renderLibrary(main);
+        return;
+      }
+
+      const canEdit = !isLive || currentProfile?.role === 'teacher';
+      const mStat = getMasteryStats(activeSet.cards);
+      main.innerHTML = `
+        <div class="flex-between">
+          <div>
+            <button class="btn btn-ghost btn-sm" onclick="goHome()">← กลับคลังชุดคำศัพท์</button>
+            <h1 style="margin:6px 0 4px; font-size:26px">${escapeHtml(activeSet.title)}</h1>
+            <p style="margin:0; color:var(--muted); font-size:14px">${escapeHtml(activeSet.description || '')} • ${activeSet.cards.length} คำ</p>
+          </div>
+          <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap">
+            <span class="badge badge-brand">จำแม่นแล้ว ${mStat.mastered} / ${mStat.total} คำ</span>
+            ${activeSet.is_demo ? '<span class="badge badge-demo">ข้อมูลตัวอย่าง (Demo)</span>' : ''}
+            ${canEdit ? `<button class="btn btn-secondary btn-sm" style="color:var(--danger)" onclick="confirmDeleteSet('${activeSet.id}')">🗑️ ลบชุดนี้</button>` : ''}
+          </div>
+        </div>
+
+        <div class="mode-bar">
+          <button class="mode-tab ${activeMode === 'flashcards' ? 'active' : ''}" onclick="switchMode('flashcards')">🃏 Flashcards + SRS</button>
+          <button class="mode-tab ${activeMode === 'learn' ? 'active' : ''}" onclick="switchMode('learn')">🧠 Learn</button>
+          <button class="mode-tab ${activeMode === 'match' ? 'active' : ''}" onclick="switchMode('match')">⚡ Match</button>
+          <button class="mode-tab ${activeMode === 'test' ? 'active' : ''}" onclick="switchMode('test')">📝 Test</button>
+          <button class="mode-tab ${activeMode === 'list' ? 'active' : ''}" onclick="switchMode('list')">📋 คำศัพท์ทั้งหมด (8 คอลัมน์)</button>
+          <button class="mode-tab ${activeMode === 'leaderboard' ? 'active' : ''}" onclick="switchMode('leaderboard')">🏆 อันดับ & ความคืบหน้า</button>
+          ${canEdit ? `<button class="mode-tab ${activeMode === 'teacher' ? 'active' : ''}" onclick="switchMode('teacher')">📊 สถิติผู้เรียน</button>` : ''}
+        </div>
+
+        <div id="modeStage"></div>
+      `;
+
+      const stage = document.getElementById('modeStage');
+      if (activeMode === 'flashcards') renderFlashcards(stage);
+      else if (activeMode === 'learn') renderLearn(stage);
+      else if (activeMode === 'match') renderMatch(stage);
+      else if (activeMode === 'test') renderTest(stage);
+      else if (activeMode === 'list') renderWordList(stage, canEdit);
+      else if (activeMode === 'leaderboard') renderLeaderboard(stage);
+      else if (activeMode === 'teacher') renderTeacherView(stage);
+    }
+
+    // =========================================================================
+    // 7. Flashcards + SM-2 Spaced Repetition
+    // =========================================================================
+    function initFlashcards() {
+      fcIndex = 0;
+      fcFlipped = false;
+      buildFlashcardDeck();
+    }
+
+    function buildFlashcardDeck() {
+      const now = Date.now();
+      const all = activeSet?.cards || [];
+      if (fcWeakOnly) {
+        fcDeck = all
+          .filter(c => (srsProgressMap[c.id]?.times_wrong || 0) > 0)
+          .sort((a, b) => (srsProgressMap[b.id]?.times_wrong || 0) - (srsProgressMap[a.id]?.times_wrong || 0));
+      } else if (fcDueOnly) {
+        fcDeck = all.filter(c => {
+          const p = srsProgressMap[c.id];
+          return !p || new Date(p.next_review_at).getTime() <= now;
+        });
+      } else {
+        fcDeck = [...all];
+      }
+      if (fcIndex >= fcDeck.length) fcIndex = 0;
+    }
+
+    function renderFlashcards(stage) {
+      if (!activeSet.cards.length) {
+        stage.innerHTML = `<div class="empty-state">ชุดนี้ยังไม่มีคำศัพท์ กรุณาเพิ่มคำศัพท์ในแท็บ "คำศัพท์ทั้งหมด"</div>`;
+        return;
+      }
+
+      const dueCount = activeSet.cards.filter(c => {
+        const p = srsProgressMap[c.id];
+        return !p || new Date(p.next_review_at).getTime() <= Date.now();
+      }).length;
+      const weakCount = activeSet.cards.filter(c => (srsProgressMap[c.id]?.times_wrong || 0) > 0).length;
+
+      if (fcDeck.length === 0) {
+        stage.innerHTML = `
+          <div class="empty-state">
+            <h3>${fcWeakOnly ? '🎉 ยังไม่มีคำศัพท์ที่กดจำไม่ได้ในชุดนี้!' : '🎉 ทบทวนคำศัพท์ที่ถึงรอบครบแล้ว!'}</h3>
+            <p>${fcWeakOnly ? 'เมื่อคุณกด "จำไม่ได้" ในโหมด Flashcards คำนั้นจะถูกรวมมาให้ซ้อมที่นี่อัตโนมัติ' : 'ไม่มีคำศัพท์ค้างทบทวนในตอนนี้'}</p>
+            <button class="btn btn-primary" onclick="fcDueOnly=false; fcWeakOnly=false; buildFlashcardDeck(); renderMain()">ดูคำศัพท์ทั้งหมด (${activeSet.cards.length} คำ)</button>
+          </div>
+        `;
+        return;
+      }
+
+      const card = fcDeck[fcIndex];
+      const prog = srsProgressMap[card.id];
+      const pct = Math.round(((fcIndex + 1) / fcDeck.length) * 100);
+
+      stage.innerHTML = `
+        <div class="flashcard-wrap">
+          <div class="flex-between" style="margin-bottom:10px">
+            <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap">
+              <button class="btn btn-sm ${fcDueOnly ? 'btn-primary' : 'btn-secondary'}" onclick="fcDueOnly=!fcDueOnly; if(fcDueOnly) fcWeakOnly=false; fcIndex=0; fcFlipped=false; buildFlashcardDeck(); renderMain()">
+                🎯 ถึงรอบทบทวน (${dueCount})
+              </button>
+              <button class="btn btn-sm ${fcWeakOnly ? 'btn-danger' : 'btn-secondary'}" onclick="fcWeakOnly=!fcWeakOnly; if(fcWeakOnly) fcDueOnly=false; fcIndex=0; fcFlipped=false; buildFlashcardDeck(); renderMain()">
+                🔥 คำที่ผิดบ่อย (${weakCount})
+              </button>
+              <button class="btn btn-sm btn-secondary" onclick="shuffleDeck()">🔀 สลับการ์ด</button>
+            </div>
+            <span style="font-weight:700; font-size:14px; color:var(--muted)">${fcIndex + 1} / ${fcDeck.length}</span>
+          </div>
+
+          <div class="progress-track"><div class="progress-fill" style="width:${pct}%"></div></div>
+
+          <div class="flashcard-scene" onclick="flipCard()">
+            <div class="flashcard-inner ${fcFlipped ? 'flipped' : ''}">
+              <div class="flashcard-face">
+                <div class="flex-between">
+                  <div style="display:flex; gap:6px">
+                    ${card.part_of_speech ? `<span class="badge badge-brand">${escapeHtml(card.part_of_speech)}</span>` : ''}
+                    ${card.cefr_level ? `<span class="badge badge-cefr">${escapeHtml(card.cefr_level)}</span>` : ''}
+                  </div>
+                  <button class="btn btn-secondary btn-sm" onclick="event.stopPropagation(); speakWord('${escapeAttr(card.english_word)}')">🔊 ฟังเสียง</button>
+                </div>
+                <div>
+                  <div class="fc-word">${escapeHtml(card.english_word)}</div>
+                  ${card.thai_pronunciation ? `<div class="fc-pron">/${escapeHtml(card.thai_pronunciation)}/</div>` : ''}
+                </div>
+                <div style="text-align:center; font-size:12.5px; color:var(--muted)">
+                  คลิกการ์ด หรือกด <span class="kbd">Space</span> เพื่อพลิกดูคำแปล 8 คอลัมน์
+                </div>
+              </div>
+
+              <div class="flashcard-face flashcard-back">
+                <div class="flex-between" style="margin-bottom:8px">
+                  <strong>${escapeHtml(card.english_word)}</strong>
+                  <button class="btn btn-secondary btn-sm" onclick="event.stopPropagation(); speakWord('${escapeAttr(card.english_word)}')">🔊 ฟังเสียง</button>
+                </div>
+                <div>
+                  ${card.image_url ? `<img class="fc-img" src="${escapeAttr(card.image_url)}" alt="${escapeAttr(card.english_word)}" onerror="this.style.display='none'">` : ''}
+                  <div class="fc-meaning">${escapeHtml(card.thai_meaning)}</div>
+                  ${card.definition ? `<div class="fc-detail-row"><strong>คำนิยาม:</strong> ${escapeHtml(card.definition)}</div>` : ''}
+                  ${card.collocations ? `<div class="fc-detail-row"><strong>Collocations:</strong> ${escapeHtml(card.collocations)}</div>` : ''}
+                  ${card.example_sentence ? `<div class="fc-detail-row"><strong>ตัวอย่าง:</strong> <em>${escapeHtml(card.example_sentence)}</em></div>` : ''}
+                </div>
+                <div style="text-align:center; font-size:12px; color:var(--muted); margin-top:6px">
+                  ${prog ? `ทบทวนแล้ว ${prog.repetitions} ครั้ง • รอบถัดไปอีก ${prog.interval_days} วัน` : 'คำใหม่ (ยังไม่เคยประเมิน SRS)'}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="srs-bar">
+            <button class="btn btn-danger" onclick="rateSRS(1)">😓 จำไม่ได้ (ทบทวนทันที)</button>
+            <button class="btn btn-warn" onclick="rateSRS(3)">🤔 พอจำได้ (Good)</button>
+            <button class="btn btn-success" onclick="rateSRS(5)">⚡ จำแม่นมาก (Easy)</button>
+          </div>
+
+          <div class="fc-controls">
+            <button class="btn btn-secondary" onclick="prevCard()" ${fcIndex === 0 ? 'disabled' : ''}>← ก่อนหน้า</button>
+            <span style="font-size:12px; color:var(--muted)">คีย์ลัด: <span class="kbd">Space</span> พลิก • <span class="kbd">←</span>/<span class="kbd">→</span> เลื่อน • <span class="kbd">A</span> ออกเสียง</span>
+            <button class="btn btn-secondary" onclick="nextCard()" ${fcIndex >= fcDeck.length - 1 ? 'disabled' : ''}>ถัดไป →</button>
+          </div>
+        </div>
+      `;
+    }
+
+    function flipCard() {
+      fcFlipped = !fcFlipped;
+      const el = document.querySelector('.flashcard-inner');
+      if (el) el.classList.toggle('flipped', fcFlipped);
+    }
+
+    function prevCard() {
+      if (fcIndex > 0) { fcIndex--; fcFlipped = false; renderMain(); }
+    }
+
+    function nextCard() {
+      if (fcIndex < fcDeck.length - 1) { fcIndex++; fcFlipped = false; renderMain(); }
+    }
+
+    function shuffleDeck() {
+      for (let i = fcDeck.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [fcDeck[i], fcDeck[j]] = [fcDeck[j], fcDeck[i]];
+      }
+      fcIndex = 0; fcFlipped = false; renderMain();
+    }
+
+    async function rateSRS(quality) {
+      const card = fcDeck[fcIndex];
+      if (!card) return;
+      const prev = srsProgressMap[card.id] || { ease_factor: 2.5, interval_days: 0, repetitions: 0, times_correct: 0, times_wrong: 0 };
+
+      let { ease_factor, interval_days, repetitions, times_correct, times_wrong } = prev;
+      if (quality < 3) {
+        repetitions = 0;
+        interval_days = 0;
+        times_wrong += 1;
+      } else {
+        if (repetitions === 0) interval_days = 1;
+        else if (repetitions === 1) interval_days = 6;
+        else interval_days = Math.round(interval_days * ease_factor);
+        repetitions += 1;
+        times_correct += 1;
+      }
+      ease_factor = Math.max(1.3, Number((ease_factor + (0.1 - (5 - quality) * (0.08 + (5 - quality) * 0.02))).toFixed(2)));
+      const nextReview = new Date(Date.now() + interval_days * 86400000).toISOString();
+
+      const updated = {
+        user_id: currentUser?.id || 'demo',
+        card_id: card.id,
+        ease_factor,
+        interval_days,
+        repetitions,
+        times_correct,
+        times_wrong,
+        next_review_at: nextReview,
+        last_reviewed_at: new Date().toISOString()
+      };
+      srsProgressMap[card.id] = updated;
+
+      if (isLive && sbClient && currentUser) {
+        await sbClient.from('user_card_progress').upsert(updated, { onConflict: 'user_id,card_id' });
+      }
+
+      if (fcIndex < fcDeck.length - 1) {
+        fcIndex++;
+        fcFlipped = false;
+      } else if (fcDueOnly) {
+        buildFlashcardDeck();
+        fcFlipped = false;
+      } else {
+        fcIndex = 0;
+        fcFlipped = false;
+      }
+      renderMain();
+    }
+
+    // =========================================================================
+    // 8. Learn Mode (MC + Written)
+    // =========================================================================
+    function initLearn() {
+      const cards = [...(activeSet?.cards || [])];
+      learnQueue = cards.map((c, idx) => ({ card: c, type: idx % 2 === 0 ? 'mc' : 'written' }));
+      learnTotal = learnQueue.length;
+      learnCorrect = 0;
+      learnAnswered = false;
+      learnFeedback = null;
+    }
+
+    function renderLearn(stage) {
+      if (activeSet.cards.length < 2) {
+        stage.innerHTML = `<div class="empty-state">โหมด Learn ต้องมีคำศัพท์อย่างน้อย 2 คำ</div>`;
+        return;
+      }
+      if (learnQueue.length === 0) {
+        stage.innerHTML = `
+          <div class="card empty-state" style="max-width:600px; margin:0 auto">
+            <h2>🎉 ฝึกโหมด Learn สำเร็จแล้ว!</h2>
+            <p>คุณตอบถูกทั้งหมด ${learnCorrect} / ${learnTotal} ข้อ</p>
+            <button class="btn btn-primary" onclick="initLearn(); renderMain()">ฝึกใหม่อีกครั้ง</button>
+          </div>
+        `;
+        return;
+      }
+
+      const item = learnQueue[0];
+      const card = item.card;
+      const done = learnTotal - learnQueue.length;
+      const pct = Math.round((done / learnTotal) * 100);
+
+      let bodyHtml = '';
+      if (item.type === 'mc') {
+        const distractors = activeSet.cards
+          .filter(c => c.id !== card.id)
+          .sort(() => Math.random() - 0.5)
+          .slice(0, 3);
+        const options = [card, ...distractors].sort(() => Math.random() - 0.5);
+        if (!item.options) item.options = options;
+
+        bodyHtml = `
+          <div class="choice-grid">
+            ${item.options.map(opt => {
+              let cls = 'choice-btn';
+              if (learnAnswered) {
+                if (opt.id === card.id) cls += ' correct';
+                else if (learnFeedback?.chosenId === opt.id) cls += ' wrong';
+              }
+              return `<button class="${cls}" ${learnAnswered ? 'disabled' : ''} onclick="answerLearnMC('${opt.id}')">${escapeHtml(opt.thai_meaning)}</button>`;
+            }).join('')}
+          </div>
+        `;
+      } else {
+        bodyHtml = `
+          <div style="margin-top:16px">
+            <p style="color:var(--muted); margin:0 0 8px">คำใบ้: <strong>${escapeHtml(card.thai_meaning)}</strong> ${card.definition ? `(${escapeHtml(card.definition)})` : ''}</p>
+            <div style="display:flex; gap:10px">
+              <input class="input" id="learnWrittenInput" placeholder="พิมพ์คำศัพท์ภาษาอังกฤษ..." ${learnAnswered ? 'disabled' : ''} onkeydown="if(event.key==='Enter') answerLearnWritten()">
+              ${!learnAnswered ? `<button class="btn btn-primary" onclick="answerLearnWritten()">ตรวจคำตอบ</button>` : ''}
+            </div>
+          </div>
+        `;
+      }
+
+      stage.innerHTML = `
+        <div class="card" style="max-width:720px; margin:0 auto">
+          <div class="flex-between" style="margin-bottom:8px">
+            <strong>ความคืบหน้า: ${done} / ${learnTotal}</strong>
+            <span class="badge badge-brand">${item.type === 'mc' ? 'เลือกคำแปลที่ถูกต้อง' : 'พิมพ์คำศัพท์ภาษาอังกฤษ'}</span>
+          </div>
+          <div class="progress-track"><div class="progress-fill" style="width:${pct}%"></div></div>
+          <div style="font-size:28px; font-weight:800; margin:12px 0">
+            ${item.type === 'mc' ? escapeHtml(card.english_word) : escapeHtml(card.thai_meaning)}
+            ${item.type === 'mc' ? `<button class="btn btn-ghost btn-sm" onclick="speakWord('${escapeAttr(card.english_word)}')">🔊</button>` : ''}
+          </div>
+          ${bodyHtml}
+          ${learnAnswered ? `
+            <div class="alert ${learnFeedback.ok ? 'alert-info' : 'alert-error'}" style="margin-top:16px">
+              ${learnFeedback.ok ? '✅ ถูกต้อง! ยอดเยี่ยมมาก' : `❌ ยังไม่ถูก — คำตอบที่ถูกคือ <strong>${escapeHtml(card.english_word)}</strong> (${escapeHtml(card.thai_meaning)})`}
+            </div>
+            <button class="btn btn-primary" onclick="nextLearnStep()">ข้อถัดไป →</button>
+          ` : ''}
+        </div>
+      `;
+    }
+
+    function answerLearnMC(chosenId) {
+      const item = learnQueue[0];
+      const ok = chosenId === item.card.id;
+      learnAnswered = true;
+      learnFeedback = { ok, chosenId };
+      if (ok) learnCorrect++;
+      renderMain();
+    }
+
+    function answerLearnWritten() {
+      const val = (document.getElementById('learnWrittenInput')?.value || '').trim().toLowerCase();
+      const item = learnQueue[0];
+      const ok = val === item.card.english_word.trim().toLowerCase();
+      learnAnswered = true;
+      learnFeedback = { ok };
+      if (ok) learnCorrect++;
+      renderMain();
+    }
+
+    function nextLearnStep() {
+      const current = learnQueue.shift();
+      if (!learnFeedback.ok) {
+        delete current.options;
+        learnQueue.push(current);
+      }
+      learnAnswered = false;
+      learnFeedback = null;
+      if (learnQueue.length === 0) recordSession('learn', learnCorrect, learnTotal, null);
+      renderMain();
+    }
+
+    // =========================================================================
+    // 9. Match Mode (Timed Tile-Matching)
+    // =========================================================================
+    function clearMatchTimer() {
+      if (matchTimerId) { clearInterval(matchTimerId); matchTimerId = null; }
+    }
+
+    function initMatch() {
+      clearMatchTimer();
+      const sample = [...(activeSet?.cards || [])].sort(() => Math.random() - 0.5).slice(0, 6);
+      const tiles = [];
+      sample.forEach(c => {
+        tiles.push({ uid: 'w-' + c.id, pairId: c.id, text: c.english_word, matched: false });
+        tiles.push({ uid: 'm-' + c.id, pairId: c.id, text: c.thai_meaning, matched: false });
+      });
+      matchTiles = tiles.sort(() => Math.random() - 0.5);
+      matchSelected = [];
+      matchMatchedCount = 0;
+      matchPenalty = 0;
+      matchFinished = false;
+      matchStartTime = performance.now();
+      matchElapsed = '0.0';
+      if (sample.length >= 2) {
+        matchTimerId = setInterval(() => {
+          const sec = (performance.now() - matchStartTime) / 1000 + matchPenalty;
+          matchElapsed = sec.toFixed(1);
+          const el = document.getElementById('matchClock');
+          if (el) el.textContent = matchElapsed + ' วินาที';
+        }, 100);
+      }
+    }
+
+    function renderMatch(stage) {
+      if (activeSet.cards.length < 2) {
+        stage.innerHTML = `<div class="empty-state">โหมด Match ต้องมีคำศัพท์อย่างน้อย 2 คำ</div>`;
+        return;
+      }
+      if (matchFinished) {
+        stage.innerHTML = `
+          <div class="card empty-state" style="max-width:560px; margin:0 auto">
+            <h2>⚡ จับคู่สำเร็จทั้งหมด!</h2>
+            <p style="font-size:22px; font-weight:800; color:var(--brand)">เวลาของคุณ: ${matchElapsed} วินาที</p>
+            <button class="btn btn-primary" onclick="initMatch(); renderMain()">เล่นอีกรอบเพื่อทำลายสถิติ</button>
+          </div>
+        `;
+        return;
+      }
+
+      stage.innerHTML = `
+        <div class="flex-between" style="margin-bottom:14px">
+          <span>จับคู่คำศัพท์ภาษาอังกฤษกับความหมายภาษาไทยให้เร็วที่สุด (ผิด +0.5 วิ)</span>
+          <span class="badge badge-brand" id="matchClock" style="font-size:15px">${matchElapsed} วินาที</span>
+        </div>
+        <div class="match-grid">
+          ${matchTiles.map(t => {
+            const isSel = matchSelected.some(s => s.uid === t.uid);
+            return `<button class="match-tile ${t.matched ? 'matched' : ''} ${isSel ? 'selected' : ''}" onclick="clickMatchTile('${t.uid}')">${escapeHtml(t.text)}</button>`;
+          }).join('')}
+        </div>
+      `;
+    }
+
+    function clickMatchTile(uid) {
+      const tile = matchTiles.find(t => t.uid === uid);
+      if (!tile || tile.matched || matchSelected.some(s => s.uid === uid)) return;
+      matchSelected.push(tile);
+      if (matchSelected.length === 2) {
+        const [a, b] = matchSelected;
+        if (a.pairId === b.pairId) {
+          a.matched = true;
+          b.matched = true;
+          matchMatchedCount += 2;
+          matchSelected = [];
+          if (matchMatchedCount === matchTiles.length) {
+            clearMatchTimer();
+            matchFinished = true;
+            recordSession('match', matchTiles.length / 2, matchTiles.length / 2, Math.round(parseFloat(matchElapsed)));
+          }
+          renderMain();
+        } else {
+          matchPenalty += 0.5;
+          renderMain();
+          setTimeout(() => { matchSelected = []; renderMain(); }, 380);
+        }
+      } else {
+        renderMain();
+      }
+    }
+
+    // =========================================================================
+    // 10. Test Mode
+    // =========================================================================
+    function initTest() {
+      const cards = [...(activeSet?.cards || [])].sort(() => Math.random() - 0.5);
+      testQuestions = cards.map((c, idx) => {
+        const mod = idx % 3;
+        if (mod === 0) {
+          const dist = cards.filter(x => x.id !== c.id).slice(0, 3);
+          const opts = [c, ...dist].sort(() => Math.random() - 0.5).map(x => x.thai_meaning);
+          return { type: 'mc', card: c, options: opts, answer: '' };
+        } else if (mod === 1) {
+          const isTrue = Math.random() > 0.5 || cards.length < 2;
+          const shown = isTrue ? c.thai_meaning : (cards.find(x => x.id !== c.id)?.thai_meaning || c.thai_meaning);
+          return { type: 'tf', card: c, shownMeaning: shown, correctTf: shown === c.thai_meaning ? 'true' : 'false', answer: '' };
+        } else {
+          return { type: 'written', card: c, answer: '' };
+        }
+      });
+      testSubmitted = false;
+      testScore = 0;
+    }
+
+    function renderTest(stage) {
+      if (activeSet.cards.length < 2) {
+        stage.innerHTML = `<div class="empty-state">โหมด Test ต้องมีคำศัพท์อย่างน้อย 2 คำ</div>`;
+        return;
+      }
+
+      stage.innerHTML = `
+        <div style="max-width:760px; margin:0 auto">
+          ${testSubmitted ? `
+            <div class="card" style="margin-bottom:16px; text-align:center">
+              <h2 style="margin:0 0 6px">ผลคะแนนสอบ: ${testScore} / ${testQuestions.length} (${Math.round((testScore / testQuestions.length) * 100)}%)</h2>
+              <button class="btn btn-primary btn-sm" onclick="initTest(); renderMain()">ทำแบบทดสอบใหม่</button>
+            </div>
+          ` : ''}
+
+          ${testQuestions.map((q, idx) => {
+            const isCorrect = testSubmitted && checkTestAnswer(q);
+            return `
+              <div class="card" style="margin-bottom:14px">
+                <div class="flex-between" style="margin-bottom:8px">
+                  <span class="badge badge-brand">ข้อที่ ${idx + 1}</span>
+                  ${testSubmitted ? `<span class="badge ${isCorrect ? 'badge-live' : 'badge-demo'}">${isCorrect ? '✓ ถูก' : '✗ ผิด'}</span>` : ''}
+                </div>
+                ${q.type === 'mc' ? `
+                  <p style="font-size:18px; font-weight:700; margin:0 0 10px">${escapeHtml(q.card.english_word)} แปลว่าอะไร?</p>
+                  <div class="choice-grid">
+                    ${q.options.map(opt => `
+                      <button class="choice-btn ${q.answer === opt ? 'selected' : ''} ${testSubmitted && opt === q.card.thai_meaning ? 'correct' : ''}"
+                        ${testSubmitted ? 'disabled' : ''}
+                        style="${q.answer === opt && !testSubmitted ? 'border-color:var(--brand);background:var(--brand-soft)' : ''}"
+                        onclick="testQuestions[${idx}].answer='${escapeAttr(opt)}'; renderMain()">${escapeHtml(opt)}</button>
+                    `).join('')}
+                  </div>
+                ` : q.type === 'tf' ? `
+                  <p style="font-size:18px; font-weight:700; margin:0 0 10px">"${escapeHtml(q.card.english_word)}" หมายถึง "${escapeHtml(q.shownMeaning)}" ใช่หรือไม่?</p>
+                  <div style="display:flex; gap:10px">
+                    <button class="btn ${q.answer === 'true' ? 'btn-primary' : 'btn-secondary'}" ${testSubmitted ? 'disabled' : ''} onclick="testQuestions[${idx}].answer='true'; renderMain()">ใช่ (True)</button>
+                    <button class="btn ${q.answer === 'false' ? 'btn-primary' : 'btn-secondary'}" ${testSubmitted ? 'disabled' : ''} onclick="testQuestions[${idx}].answer='false'; renderMain()">ไม่ใช่ (False)</button>
+                  </div>
+                ` : `
+                  <p style="font-size:18px; font-weight:700; margin:0 0 10px">พิมพ์คำศัพท์ภาษาอังกฤษของคำว่า "${escapeHtml(q.card.thai_meaning)}"</p>
+                  <input class="input" ${testSubmitted ? 'disabled' : ''} value="${escapeAttr(q.answer)}" oninput="testQuestions[${idx}].answer=this.value" placeholder="พิมพ์คำตอบ...">
+                  ${testSubmitted && !isCorrect ? `<p style="color:var(--success); font-size:13px; margin:6px 0 0">คำตอบที่ถูกต้อง: <strong>${escapeHtml(q.card.english_word)}</strong></p>` : ''}
+                `}
+              </div>
+            `;
+          }).join('')}
+
+          ${!testSubmitted ? `<button class="btn btn-primary" style="width:100%; padding:14px" onclick="submitTest()">ส่งคำตอบและตรวจคะแนน</button>` : ''}
+        </div>
+      `;
+    }
+
+    function checkTestAnswer(q) {
+      if (q.type === 'mc') return q.answer === q.card.thai_meaning;
+      if (q.type === 'tf') return q.answer === q.correctTf;
+      return q.answer.trim().toLowerCase() === q.card.english_word.trim().toLowerCase();
+    }
+
+    function submitTest() {
+      testScore = testQuestions.filter(checkTestAnswer).length;
+      testSubmitted = true;
+      recordSession('test', testScore, testQuestions.length, null);
+      renderMain();
+    }
+
+    // =========================================================================
+    // 11. Word List (8 Columns), Leaderboard & Teacher View
+    // =========================================================================
+    function getFilteredCards() {
+      const q = wordSearchQuery.trim().toLowerCase();
+      const cefr = wordCefrFilter.trim().toUpperCase();
+      return (activeSet?.cards || []).filter(c => {
+        if (cefr && (c.cefr_level || '').trim().toUpperCase() !== cefr) return false;
+        if (!q) return true;
+        return [c.english_word, c.thai_meaning, c.thai_pronunciation, c.definition, c.collocations]
+          .some(v => (v || '').toLowerCase().includes(q));
+      });
+    }
+
+    function renderWordRowsHtml(cards, canEdit) {
+      if (cards.length === 0) {
+        return `<tr><td colspan="${canEdit ? 10 : 9}" style="text-align:center; padding:28px; color:var(--muted)">ไม่พบคำศัพท์ที่ตรงกับเงื่อนไข</td></tr>`;
+      }
+      return cards.map(c => `
+        <tr>
+          <td>
+            <div style="display:flex; align-items:center; gap:8px">
+              ${c.image_url ? `<img class="thumb-img" src="${escapeAttr(c.image_url)}" alt="${escapeAttr(c.english_word)}" onerror="this.style.display='none'">` : ''}
+              <strong>${escapeHtml(c.english_word)}</strong>
+            </div>
+          </td>
+          <td>${escapeHtml(c.thai_pronunciation || '-')}</td>
+          <td>${escapeHtml(c.part_of_speech || '-')}</td>
+          <td>${c.cefr_level ? `<span class="badge badge-cefr">${escapeHtml(c.cefr_level)}</span>` : '-'}</td>
+          <td>${escapeHtml(c.definition || '-')}</td>
+          <td><strong>${escapeHtml(c.thai_meaning)}</strong></td>
+          <td>${escapeHtml(c.collocations || '-')}</td>
+          <td><em>${escapeHtml(c.example_sentence || '-')}</em></td>
+          <td><button class="btn btn-secondary btn-sm" onclick="speakWord('${escapeAttr(c.english_word)}')" title="ฟังเสียง">🔊</button></td>
+          ${canEdit ? `
+            <td>
+              <div style="display:flex; gap:6px">
+                <button class="btn btn-secondary btn-sm" onclick="openCardModal('${c.id}')" title="แก้ไขคำศัพท์">✏️</button>
+                <button class="btn btn-secondary btn-sm" style="color:var(--danger)" onclick="confirmDeleteCard('${c.id}')" title="ลบคำศัพท์">🗑️</button>
+              </div>
+            </td>
+          ` : ''}
+        </tr>
+      `).join('');
+    }
+
+    function filterWordList() {
+      const sEl = document.getElementById('wordSearchInput');
+      const cEl = document.getElementById('cefrFilter');
+      if (sEl) wordSearchQuery = sEl.value;
+      if (cEl) wordCefrFilter = cEl.value;
+      const filtered = getFilteredCards();
+      const tbody = document.getElementById('wordTableBody');
+      const cnt = document.getElementById('wordCountLabel');
+      const canEdit = !isLive || currentProfile?.role === 'teacher';
+      if (tbody) tbody.innerHTML = renderWordRowsHtml(filtered, canEdit);
+      if (cnt) cnt.textContent = `แสดง ${filtered.length} / ${activeSet.cards.length} คำ`;
+    }
+
+    function renderWordList(stage, canEdit) {
+      const filtered = getFilteredCards();
+      stage.innerHTML = `
+        <div class="flex-between" style="margin-bottom:12px">
+          <div><strong>ตารางคำศัพท์ 8 คอลัมน์</strong> <span id="wordCountLabel" style="color:var(--muted); font-size:13px">(แสดง ${filtered.length} / ${activeSet.cards.length} คำ)</span></div>
+          ${canEdit ? `<button class="btn btn-primary btn-sm" onclick="openCardModal()">+ เพิ่มคำศัพท์</button>` : ''}
+        </div>
+        <div class="filter-bar">
+          <input class="input" id="wordSearchInput" value="${escapeAttr(wordSearchQuery)}" oninput="filterWordList()" placeholder="🔍 ค้นหาคำศัพท์, ความหมาย, คำนิยาม, Collocations..." style="flex:1; min-width:220px">
+          <select class="input" id="cefrFilter" onchange="filterWordList()" style="width:auto; min-width:160px">
+            <option value="">ทุกระดับ CEFR</option>
+            ${['A1','A2','B1','B2','C1','C2'].map(lvl => `<option value="${lvl}" ${wordCefrFilter===lvl?'selected':''}>CEFR: ${lvl}</option>`).join('')}
+          </select>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>คำศัพท์</th>
+                <th>คำอ่านไทย</th>
+                <th>ชนิดคำ</th>
+                <th>CEFR</th>
+                <th>คำนิยาม</th>
+                <th>ความหมายไทย</th>
+                <th>Collocations</th>
+                <th>ประโยคตัวอย่าง</th>
+                <th>เสียง</th>
+                ${canEdit ? '<th>จัดการ</th>' : ''}
+              </tr>
+            </thead>
+            <tbody id="wordTableBody">
+              ${renderWordRowsHtml(filtered, canEdit)}
+            </tbody>
+          </table>
+        </div>
+      `;
+    }
+
+    async function loadLeaderboard() {
+      if (isLive && sbClient && currentUser) {
+        const { data } = await sbClient
+          .from('study_sessions')
+          .select('*, profiles(display_name, class_group)')
+          .eq('set_id', activeSet.id)
+          .eq('mode', 'match')
+          .gt('duration_sec', 0)
+          .order('duration_sec', { ascending: true })
+          .limit(20);
+        leaderboardRows = data || [];
+        renderMain();
+      } else {
+        leaderboardRows = sessionsLog
+          .filter(s => s.set_id === activeSet.id && s.mode === 'match' && (s.duration_sec || 0) > 0)
+          .sort((a, b) => a.duration_sec - b.duration_sec);
+      }
+    }
+
+    function renderLeaderboard(stage) {
+      const m = getMasteryStats(activeSet.cards);
+      const pctOk = m.total ? Math.round((m.mastered / m.total) * 100) : 0;
+      const pctMid = m.total ? Math.round((m.learning / m.total) * 100) : 0;
+
+      const bestByUser = new Map();
+      leaderboardRows.forEach(r => {
+        const key = r.user_id || r.user_name || 'demo';
+        if (!bestByUser.has(key) || r.duration_sec < bestByUser.get(key).duration_sec) {
+          bestByUser.set(key, r);
+        }
+      });
+      const top5 = Array.from(bestByUser.values()).sort((a, b) => a.duration_sec - b.duration_sec).slice(0, 5);
+
+      stage.innerHTML = `
+        <div style="display:grid; gap:20px; max-width:860px; margin:0 auto">
+          <div class="card">
+            <div class="flex-between">
+              <h3 style="margin:0">📈 ความคืบหน้าของฉันในชุดนี้</h3>
+              <span class="badge badge-brand">${pctOk}% แม่นยำ</span>
+            </div>
+            <div class="mastery-track">
+              <div class="mastery-seg-ok" style="width:${pctOk}%"></div>
+              <div class="mastery-seg-mid" style="width:${pctMid}%"></div>
+            </div>
+            <div class="stat-grid">
+              <div class="stat-box">
+                <div class="stat-val" style="color:var(--success)">${m.mastered}</div>
+                <div class="stat-lbl">จำแม่นแล้ว</div>
+              </div>
+              <div class="stat-box">
+                <div class="stat-val" style="color:var(--warn)">${m.learning}</div>
+                <div class="stat-lbl">กำลังฝึกทบทวน</div>
+              </div>
+              <div class="stat-box">
+                <div class="stat-val" style="color:var(--muted)">${m.fresh}</div>
+                <div class="stat-lbl">คำใหม่ (ยังไม่เริ่ม)</div>
+              </div>
+              <div class="stat-box">
+                <div class="stat-val" style="color:var(--brand)">${m.total}</div>
+                <div class="stat-lbl">คำศัพท์ทั้งหมด</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="flex-between">
+              <h3 style="margin:0">🏆 ตารางอันดับความเร็วโหมด Match (Top 5)</h3>
+              <button class="btn btn-secondary btn-sm" onclick="switchMode('match')">⚡ ไปเล่นโหมด Match</button>
+            </div>
+            ${top5.length === 0 ? `
+              <p style="color:var(--muted); margin:16px 0 0">ยังไม่มีสถิติเวลาในโหมด Match สำหรับชุดนี้ — ลองเล่นโหมด Match เพื่อขึ้นอันดับ 1 ได้เลยครับ!</p>
+            ` : `
+              <div class="table-wrap">
+                <table style="min-width:480px">
+                  <thead>
+                    <tr><th>อันดับ</th><th>ผู้เรียน</th><th>ห้องเรียน</th><th>เวลาที่ดีที่สุด</th><th>วันที่</th></tr>
+                  </thead>
+                  <tbody>
+                    ${top5.map((r, i) => `
+                      <tr>
+                        <td><span class="rank-badge ${i < 3 ? 'rank-' + (i + 1) : ''}">${i + 1}</span></td>
+                        <td><strong>${escapeHtml(r.profiles?.display_name || r.user_name || 'ผู้ทดลองใช้งาน')}</strong></td>
+                        <td>${escapeHtml(r.profiles?.class_group || '-')}</td>
+                        <td><span class="badge badge-brand">${r.duration_sec} วินาที</span></td>
+                        <td>${new Date(r.completed_at).toLocaleDateString('th-TH')}</td>
+                      </tr>
+                    `).join('')}
+                  </tbody>
+                </table>
+              </div>
+            `}
+          </div>
+        </div>
+      `;
+    }
+
+    async function loadTeacherSessions() {
+      if (isLive && sbClient && currentUser) {
+        const { data } = await sbClient
+          .from('study_sessions')
+          .select('*, profiles(display_name, class_group)')
+          .eq('set_id', activeSet.id)
+          .order('completed_at', { ascending: false })
+          .limit(100);
+        sessionsLog = data || [];
+        renderMain();
+      }
+    }
+
+    function exportSessionsCsv() {
+      if (!sessionsLog.length) return;
+      const headers = ['ผู้เรียน', 'ห้องเรียน', 'โหมด', 'คะแนน', 'คะแนนเต็ม', 'ร้อยละ', 'เวลา(วินาที)', 'วันที่'];
+      const rows = sessionsLog.map(s => {
+        const name = s.profiles?.display_name || s.user_name || 'ผู้ทดลองใช้งาน';
+        const cls = s.profiles?.class_group || '-';
+        const pct = s.total_questions ? Math.round((s.score / s.total_questions) * 100) : 0;
+        const dt = new Date(s.completed_at).toLocaleString('th-TH');
+        return [name, cls, s.mode, s.score, s.total_questions, pct + '%', s.duration_sec ?? '', dt]
+          .map(v => '"' + String(v).replace(/"/g, '""') + '"')
+          .join(',');
+      });
+      const csvContent = '\uFEFF' + [headers.join(','), ...rows].join('\r\n');
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `scores-${(activeSet?.title || 'vocab').replace(/[^a-zA-Z0-9ก-๙_-]+/g, '_')}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+
+    function renderTeacherView(stage) {
+      stage.innerHTML = `
+        <div class="card">
+          <div class="flex-between" style="margin-bottom:12px">
+            <h3 style="margin:0">📊 ประวัติการฝึกและคะแนนสอบ (${isLive ? 'จากฐานข้อมูล Supabase' : 'ในเซสชันทดลองนี้'})</h3>
+            ${sessionsLog.length > 0 ? `<button class="btn btn-primary btn-sm" onclick="exportSessionsCsv()">📥 ส่งออกคะแนน (CSV / Excel)</button>` : ''}
+          </div>
+          ${sessionsLog.length === 0 ? `
+            <p style="color:var(--muted)">ยังไม่มีบันทึกการเล่นในชุดคำศัพท์นี้ ลองเล่นโหมด Learn, Match หรือ Test แล้วกลับมาดูที่นี่ครับ</p>
+          ` : `
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr><th>ผู้เรียน</th><th>ห้องเรียน</th><th>โหมด</th><th>คะแนน</th><th>เวลา (วินาที)</th><th>วันที่</th></tr>
+                </thead>
+                <tbody>
+                  ${sessionsLog.map(s => `
+                    <tr>
+                      <td>${escapeHtml(s.profiles?.display_name || s.user_name || 'ผู้ทดลองใช้งาน')}</td>
+                      <td>${escapeHtml(s.profiles?.class_group || '-')}</td>
+                      <td><span class="badge badge-brand">${escapeHtml(s.mode)}</span></td>
+                      <td><strong>${s.score} / ${s.total_questions}</strong></td>
+                      <td>${s.duration_sec ?? '-'}</td>
+                      <td>${new Date(s.completed_at).toLocaleString('th-TH')}</td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            </div>
+          `}
+        </div>
+      `;
+    }
+
+    function openCardModal(cardId = null) {
+      editingCardId = cardId;
+      const card = cardId ? (activeSet?.cards || []).find(c => c.id === cardId) : null;
+      document.getElementById('cardModalTitle').textContent = card ? 'แก้ไขคำศัพท์ (8 คอลัมน์)' : 'เพิ่มคำศัพท์ใหม่ (8 คอลัมน์)';
+      document.getElementById('saveCardBtn').textContent = card ? 'บันทึกการแก้ไข' : 'เพิ่มคำศัพท์';
+
+      document.getElementById('cWord').value = card?.english_word || '';
+      document.getElementById('cPron').value = card?.thai_pronunciation || '';
+      document.getElementById('cPos').value = card?.part_of_speech || '';
+      document.getElementById('cCefr').value = card?.cefr_level || '';
+      document.getElementById('cDef').value = card?.definition || '';
+      document.getElementById('cThai').value = card?.thai_meaning || '';
+      document.getElementById('cColl').value = card?.collocations || '';
+      document.getElementById('cEx').value = card?.example_sentence || '';
+      document.getElementById('cImg').value = card?.image_url || '';
+      document.getElementById('wikiQuery').value = card?.english_word || '';
+
+      previewCardImage();
+      const wStat = document.getElementById('wikiStatus');
+      if (wStat) wStat.textContent = '';
+      const wRes = document.getElementById('wikiResults');
+      if (wRes) { wRes.innerHTML = ''; wRes.style.display = 'none'; }
+      document.getElementById('cardModalError').style.display = 'none';
+      document.getElementById('cardModal').classList.add('open');
+    }
+
+    async function searchWikimediaImages() {
+      const qInput = document.getElementById('wikiQuery');
+      let q = (qInput?.value || '').trim();
+      if (!q) {
+        q = (document.getElementById('cWord')?.value || '').trim();
+        if (q && qInput) qInput.value = q;
+      }
+      const statusEl = document.getElementById('wikiStatus');
+      const resEl = document.getElementById('wikiResults');
+      const btn = document.getElementById('wikiSearchBtn');
+      if (!q) {
+        statusEl.textContent = 'กรุณาพิมพ์คำศัพท์ภาษาอังกฤษก่อนค้นหา';
+        resEl.style.display = 'none';
+        return;
+      }
+      btn.disabled = true;
+      statusEl.textContent = 'กำลังค้นหารูปภาพจาก Wikimedia Commons...';
+      resEl.style.display = 'none';
+      resEl.innerHTML = '';
+      try {
+        const apiUrl = 'https:' + '//commons.wikimedia.org/w/api.php?action=query&generator=search&gsrnamespace=6&gsrsearch='
+          + encodeURIComponent(q + ' filetype:bitmap|drawing')
+          + '&gsrlimit=8&prop=imageinfo&iiprop=url|thumburl&iiurlwidth=360&format=json&origin=*';
+        const resp = await fetch(apiUrl);
+        if (!resp.ok) throw new Error('HTTP ' + resp.status);
+        const json = await resp.json();
+        const pages = Object.values(json?.query?.pages || {});
+        const items = pages
+          .map(p => p.imageinfo?.[0])
+          .filter(info => info && (info.thumburl || info.url) && !/\.(pdf|djvu|ogg|ogv|webm|wav|mp3)$/i.test(info.url || ''));
+        if (items.length === 0) {
+          statusEl.textContent = 'ไม่พบรูปภาพที่เกี่ยวข้องใน Wikimedia Commons ลองเปลี่ยนคำค้นหาเป็นคำอื่นดูครับ';
+          return;
+        }
+        statusEl.textContent = `พบ ${items.length} รูป — คลิกที่รูปเพื่อใส่ในบัตรคำ:`;
+        resEl.innerHTML = items.map((info, idx) => {
+          const imgSrc = info.thumburl || info.url;
+          return `<button type="button" class="wiki-thumb-btn" id="wthumb-${idx}" onclick="selectWikiImage('${escapeAttr(imgSrc)}', ${idx})" title="คลิกเพื่อเลือกรูปนี้">
+            <img src="${escapeAttr(imgSrc)}" alt="Wikimedia result ${idx + 1}" loading="lazy">
+          </button>`;
+        }).join('');
+        resEl.style.display = 'grid';
+      } catch (err) {
+        statusEl.textContent = 'ไม่สามารถเชื่อมต่อ Wikimedia Commons ได้ในขณะนี้ (หรือเครือข่ายพรีวิวบล็อกการเรียก API ภายนอก)';
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    function selectWikiImage(url, idx) {
+      const cImg = document.getElementById('cImg');
+      if (cImg) cImg.value = url;
+      document.querySelectorAll('.wiki-thumb-btn').forEach(b => b.classList.remove('selected'));
+      const sel = document.getElementById('wthumb-' + idx);
+      if (sel) sel.classList.add('selected');
+      previewCardImage();
+    }
+
+    function previewCardImage() {
+      const url = (document.getElementById('cImg')?.value || '').trim();
+      const prev = document.getElementById('cImgPreview');
+      if (!prev) return;
+      if (/^https?:\/\//i.test(url)) {
+        prev.src = url;
+        prev.style.display = 'block';
+        prev.onerror = () => { prev.style.display = 'none'; };
+      } else {
+        prev.src = '';
+        prev.style.display = 'none';
+      }
+    }
+
+    function openGoogleImageSearch() {
+      const word = (document.getElementById('cWord')?.value || '').trim();
+      const thai = (document.getElementById('cThai')?.value || '').trim();
+      const query = word || thai || 'english vocabulary';
+      const searchUrl = 'https:' + '//www.google.com/search?tbm=isch&q=' + encodeURIComponent(query);
+      window.open(searchUrl, '_blank', 'noopener,noreferrer');
+    }
+
+    async function saveNewCard() {
+      const word = document.getElementById('cWord').value.trim();
+      const thai = document.getElementById('cThai').value.trim();
+      const imgUrl = document.getElementById('cImg').value.trim();
+      const errEl = document.getElementById('cardModalError');
+      if (!word || !thai) {
+        errEl.textContent = 'กรุณากรอกคำศัพท์ภาษาอังกฤษและความหมายภาษาไทย';
+        errEl.style.display = 'block';
+        return;
+      }
+      const cardData = {
+        english_word: word,
+        thai_pronunciation: document.getElementById('cPron').value.trim(),
+        part_of_speech: document.getElementById('cPos').value.trim(),
+        cefr_level: document.getElementById('cCefr').value.trim(),
+        definition: document.getElementById('cDef').value.trim(),
+        thai_meaning: thai,
+        collocations: document.getElementById('cColl').value.trim(),
+        example_sentence: document.getElementById('cEx').value.trim()
+      };
+      if (imgUrl) cardData.image_url = imgUrl;
+      else if (editingCardId && activeSet.cards.find(c => c.id === editingCardId)?.image_url) cardData.image_url = null;
+
+      if (editingCardId) {
+        if (isLive && sbClient && !activeSet.is_demo) {
+          const { data, error } = await sbClient.from('cards').update(cardData).eq('id', editingCardId).select().single();
+          if (error) { errEl.textContent = error.message; errEl.style.display = 'block'; return; }
+          const idx = activeSet.cards.findIndex(c => c.id === editingCardId);
+          if (idx !== -1) activeSet.cards[idx] = data;
+        } else {
+          const idx = activeSet.cards.findIndex(c => c.id === editingCardId);
+          if (idx !== -1) activeSet.cards[idx] = { ...activeSet.cards[idx], ...cardData };
+        }
+      } else {
+        cardData.sort_order = activeSet.cards.length;
+        if (isLive && sbClient && !activeSet.is_demo) {
+          const { data, error } = await sbClient.from('cards').insert({ ...cardData, set_id: activeSet.id }).select().single();
+          if (error) { errEl.textContent = error.message; errEl.style.display = 'block'; return; }
+          activeSet.cards.push(data);
+        } else {
+          activeSet.cards.push({ ...cardData, id: 'lc-' + Date.now() });
+        }
+      }
+      editingCardId = null;
+      closeModal('cardModal');
+      renderMain();
+    }
+
+    function showConfirm(title, message, onConfirm) {
+      document.getElementById('confirmTitle').textContent = title;
+      document.getElementById('confirmMessage').textContent = message;
+      const okBtn = document.getElementById('confirmOkBtn');
+      okBtn.onclick = async () => {
+        okBtn.disabled = true;
+        try { await onConfirm(); } finally { okBtn.disabled = false; closeModal('confirmModal'); }
+      };
+      document.getElementById('confirmModal').classList.add('open');
+    }
+
+    function confirmDeleteCard(cardId) {
+      const card = (activeSet?.cards || []).find(c => c.id === cardId);
+      if (!card) return;
+      showConfirm('ลบคำศัพท์', `ต้องการลบคำว่า "${card.english_word}" ออกจากชุดนี้ใช่หรือไม่?`, async () => {
+        if (isLive && sbClient && !activeSet.is_demo) {
+          const { error } = await sbClient.from('cards').delete().eq('id', cardId);
+          if (error) return;
+        }
+        activeSet.cards = activeSet.cards.filter(c => c.id !== cardId);
+        renderMain();
+      });
+    }
+
+    function confirmDeleteSet(setId) {
+      const setObj = studySets.find(s => s.id === setId);
+      if (!setObj) return;
+      showConfirm('ลบชุดคำศัพท์', `ต้องการลบชุด "${setObj.title}" และคำศัพท์ทั้งหมดในชุดนี้ใช่หรือไม่?`, async () => {
+        if (isLive && sbClient && !setObj.is_demo) {
+          const { error } = await sbClient.from('study_sets').delete().eq('id', setId);
+          if (error) return;
+        }
+        studySets = studySets.filter(s => s.id !== setId);
+        if (activeSet?.id === setId) activeSet = null;
+        renderMain();
+      });
+    }
+
+    async function recordSession(mode, score, total_questions, duration_sec) {
+      const entry = {
+        set_id: activeSet.id,
+        mode,
+        score,
+        total_questions,
+        duration_sec,
+        completed_at: new Date().toISOString(),
+        user_name: currentProfile?.display_name || 'ผู้ทดลองใช้งาน (Demo)'
+      };
+      sessionsLog.unshift(entry);
+      if (isLive && sbClient && currentUser) {
+        await sbClient.from('study_sessions').insert({
+          user_id: currentUser.id,
+          set_id: activeSet.id,
+          mode,
+          score,
+          total_questions,
+          duration_sec
+        });
+      }
+    }
+
+    // =========================================================================
+    // 12. Speech Synthesis, Keyboard Shortcuts & Utils
+    // =========================================================================
+    function speakWord(text) {
+      if (!('speechSynthesis' in window)) return;
+      window.speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = 'en-US';
+      u.rate = 0.92;
+      window.speechSynthesis.speak(u);
+    }
+
+    document.addEventListener('keydown', e => {
+      if (document.querySelector('.modal-backdrop.open')) return;
+      if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) return;
+      if (!activeSet || activeMode !== 'flashcards') return;
+      if (e.code === 'Space') { e.preventDefault(); flipCard(); }
+      else if (e.code === 'ArrowRight') nextCard();
+      else if (e.code === 'ArrowLeft') prevCard();
+      else if (e.key.toLowerCase() === 'a' && fcDeck[fcIndex]) speakWord(fcDeck[fcIndex].english_word);
+    });
+
+    function escapeHtml(s) {
+      return String(s ?? '').replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+    }
+    function escapeAttr(s) {
+      return escapeHtml(s).replace(/\\/g, '\\\\');
+    }
+
+    function applyTheme(theme) {
+      const isDark = theme === 'dark';
+      document.documentElement.setAttribute('data-theme', isDark ? 'dark' : 'light');
+      const btn = document.getElementById('themeToggleBtn');
+      if (btn) btn.textContent = isDark ? '☀️' : '🌙';
+    }
+
+    function initTheme() {
+      let saved = 'light';
+      try {
+        saved = localStorage.getItem('vs_theme') || 'light';
+      } catch (e) {}
+      applyTheme(saved);
+    }
+
+    function toggleTheme() {
+      const current = document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
+      const next = current === 'dark' ? 'light' : 'dark';
+      applyTheme(next);
+      try {
+        localStorage.setItem('vs_theme', next);
+      } catch (e) {}
+    }
+
+    initTheme();
+    initApp();
+  </script>
+</body>
+</html>
